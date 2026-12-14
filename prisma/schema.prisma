@@ -41,6 +41,9 @@ model MasterConfig {
   defaultPublicViewMode    String   @default("customer_card") // "customer_card" | "image_only" | "image_and_card" | "redirect"
   defaultPublicImageId     String?
   defaultPublicRedirectUrl String   @default("")
+  publicBrandTitle         String   @default("CHEMEMAN • QUICKLIME")
+  publicFooterNote         String   @default("CHEMEMAN • Pure Solutions. Stronger Tomorrow.")
+  publicVisibleFields      String   @default("[\"quality\",\"purity\",\"mfgDate\",\"weight\",\"size\",\"silo\",\"lot\",\"barcode\"]")
   updatedAt                DateTime @updatedAt
 }
 
@@ -160,11 +163,13 @@ model Bag {
   previousQcDate    String   @default("")
   previousQcRemarks String   @default("")
 
-  publicViewMode    String   @default("inherit") // "inherit" | "customer_card" | "image_only" | "image_and_card" | "redirect"
-  publicImageId     String?
-  publicRedirectUrl String   @default("")
-  stealthMode       Boolean  @default(false)
-  isActive          Boolean  @default(true)
+  publicViewMode      String   @default("inherit") // "inherit" | "customer_card" | "image_only" | "image_and_card" | "redirect"
+  publicImageId       String?
+  publicRedirectUrl   String   @default("")
+  publicVisibleFields String   @default("")
+  publicNote          String   @default("")
+  stealthMode         Boolean  @default(false)
+  isActive            Boolean  @default(true)
 
   createdById String
   createdAt   DateTime @default(now())

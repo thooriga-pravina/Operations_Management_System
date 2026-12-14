@@ -257,6 +257,50 @@ export function shelfStatusAsOf(
   return { text: "SAFE", cls: "safe", days, endDate };
 }
 
+export const PUBLIC_FIELD_OPTIONS = [
+  { key: "quality", label: "Quality Grade & Pass Badge" },
+  { key: "purity", label: "Tested CaO Purity %" },
+  { key: "mfgDate", label: "Manufacturing / Certified Date" },
+  { key: "weight", label: "Net Bag Weight (MT)" },
+  { key: "size", label: "Material Size" },
+  { key: "silo", label: "Packed Silo" },
+  { key: "lot", label: "Packing Lot Reference" },
+  { key: "barcode", label: "Bag Barcode Number" },
+] as const;
+
+export type PublicFieldKey = (typeof PUBLIC_FIELD_OPTIONS)[number]["key"];
+
+export const DEFAULT_PUBLIC_FIELDS: PublicFieldKey[] =
+  PUBLIC_FIELD_OPTIONS.map((f) => f.key);
+
+export const DEFAULT_PUBLIC_BRAND_TITLE = "CHEMEMAN • QUICKLIME";
+export const DEFAULT_PUBLIC_FOOTER_NOTE =
+  "CHEMEMAN • Pure Solutions. Stronger Tomorrow.";
+
+const VALID_PUBLIC_FIELD_SET = new Set<string>(DEFAULT_PUBLIC_FIELDS);
+
+export function sanitizePublicFields(raw: unknown): PublicFieldKey[] | null {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<PublicFieldKey>();
+  for (const item of raw) {
+    if (typeof item === "string" && VALID_PUBLIC_FIELD_SET.has(item)) {
+      seen.add(item as PublicFieldKey);
+    }
+  }
+  return Array.from(seen);
+}
+
+export function parsePublicFieldsJson(
+  raw: string | null | undefined
+): PublicFieldKey[] | null {
+  if (!raw || !raw.trim()) return null;
+  try {
+    return sanitizePublicFields(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
 export function isRejectedQc(status: string | null | undefined): boolean {
   return /reject|return/i.test(String(status || ""));
 }

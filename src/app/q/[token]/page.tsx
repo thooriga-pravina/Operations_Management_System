@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { hashClientIp, signPublicImageToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { fmtDateGB } from "@/lib/quicklime";
+import {
+  fmtDateGB,
+  parsePublicFieldsJson,
+  type PublicFieldKey,
+} from "@/lib/quicklime";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -155,29 +159,43 @@ async function PublicQrContent({
       ? signPublicImageToken(bag.qrToken, targetImageId)
       : null;
 
+  const visibleFields =
+    parsePublicFieldsJson(bag.publicVisibleFields) ??
+    master.publicVisibleFields;
+  const show = new Set<PublicFieldKey>(visibleFields);
+  const customNote = bag.publicNote.trim();
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#f4f5f7] px-4 py-8">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
         <div className="bg-zinc-950 px-6 py-5 text-white">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-400">
-              CHEMEMAN • QUICKLIME
+              {master.publicBrandTitle || "QUICKLIME • VERIFIED PRODUCT"}
             </span>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                bag.qualityApproved
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-amber-500/20 text-amber-300"
-              }`}
-            >
-              {bag.qualityApproved ? "Verified Pass" : "QC In Progress"}
-            </span>
+            {show.has("quality") && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+                  bag.qualityApproved
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-amber-500/20 text-amber-300"
+                }`}
+              >
+                {bag.qualityApproved ? "Verified Pass" : "QC In Progress"}
+              </span>
+            )}
           </div>
           <h1 className="mt-2 flex items-baseline gap-2 text-lg font-bold tracking-tight">
-            <span>Product Bag</span>
-            <span className="font-mono text-2xl text-teal-300">
-              {bag.barcodeNo}
-            </span>
+            {show.has("barcode") ? (
+              <>
+                <span>Product Bag</span>
+                <span className="font-mono text-2xl text-teal-300">
+                  {bag.barcodeNo}
+                </span>
+              </>
+            ) : (
+              <span>Verified Product Pass</span>
+            )}
           </h1>
           <div className="mt-0.5 text-xs text-zinc-400">
             Digital Quality &amp; Origin Pass
@@ -195,95 +213,141 @@ async function PublicQrContent({
             </div>
           )}
 
-          {bag.qualityApproved ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                    Quality Certification
+          {show.has("quality") &&
+            (bag.qualityApproved ? (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
+                      Quality Certification
+                    </div>
+                    <div className="mt-0.5 text-base font-bold text-emerald-950">
+                      QC Approved — {bag.quality}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-base font-bold text-emerald-950">
-                    QC Approved — {bag.quality}
-                  </div>
+                  {show.has("purity") && bag.qcPurity != null && (
+                    <div className="rounded-xl bg-white px-3 py-1.5 text-right shadow-2xs">
+                      <div className="text-[10px] font-medium text-zinc-500">
+                        Purity CaO
+                      </div>
+                      <div className="font-mono text-lg font-bold text-emerald-700">
+                        {bag.qcPurity}%
+                      </div>
+                    </div>
+                  )}
                 </div>
-                {bag.qcPurity != null && (
-                  <div className="rounded-xl bg-white px-3 py-1.5 text-right shadow-2xs">
-                    <div className="text-[10px] font-medium text-zinc-500">
+                {show.has("mfgDate") && bag.qcDate && (
+                  <div className="mt-2 text-xs text-emerald-800">
+                    Certified Date: {fmtDateGB(bag.qcDate)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900">
+                Quality Check Pending — lab certification will appear here once
+                released.
+              </div>
+            ))}
+
+          {(show.has("mfgDate") ||
+            show.has("weight") ||
+            show.has("size") ||
+            show.has("silo") ||
+            show.has("lot") ||
+            show.has("barcode") ||
+            (!show.has("quality") && show.has("purity") && bag.qcPurity != null)) && (
+            <div className="grid grid-cols-2 gap-2.5">
+              {!show.has("quality") &&
+                show.has("purity") &&
+                bag.qualityApproved &&
+                bag.qcPurity != null && (
+                  <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3">
+                    <div className="text-[11px] font-medium text-emerald-700">
                       Purity CaO
                     </div>
-                    <div className="font-mono text-lg font-bold text-emerald-700">
+                    <div className="mt-0.5 font-mono text-sm font-bold text-emerald-900">
                       {bag.qcPurity}%
                     </div>
                   </div>
                 )}
-              </div>
-              <div className="mt-2 text-xs text-emerald-800">
-                Certified Date: {fmtDateGB(bag.qcDate)}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900">
-              Quality Check Pending — lab purity and QC certification will
-              appear here once released.
+              {show.has("mfgDate") && (
+                <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+                  <div className="text-[11px] font-medium text-zinc-500">
+                    Manufacturing Date
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-zinc-900">
+                    {fmtDateGB(bag.manufacturingDate || bag.packedDate)}
+                  </div>
+                </div>
+              )}
+              {show.has("weight") && (
+                <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+                  <div className="text-[11px] font-medium text-zinc-500">
+                    Net Bag Weight
+                  </div>
+                  <div className="mt-0.5 font-mono text-sm font-semibold text-zinc-900">
+                    {bag.qty.toFixed(3)} MT
+                  </div>
+                </div>
+              )}
+              {show.has("size") && (
+                <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+                  <div className="text-[11px] font-medium text-zinc-500">
+                    Material Size
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-zinc-900">
+                    {bag.size}
+                  </div>
+                </div>
+              )}
+              {show.has("silo") && (
+                <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+                  <div className="text-[11px] font-medium text-zinc-500">
+                    Packed Silo
+                  </div>
+                  <div className="mt-0.5 text-sm font-semibold text-zinc-900">
+                    {bag.silo}
+                  </div>
+                </div>
+              )}
+              {(show.has("lot") || show.has("barcode")) && (
+                <div className="col-span-2 flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-2.5">
+                  {show.has("lot") && (
+                    <div>
+                      <div className="text-[11px] font-medium text-zinc-500">
+                        Packing Lot Reference
+                      </div>
+                      <div className="mt-0.5 break-all font-mono text-xs font-semibold text-zinc-900">
+                        {bag.packingLot || bag.lot}
+                      </div>
+                    </div>
+                  )}
+                  {show.has("barcode") && (
+                    <div className={show.has("lot") ? "text-right" : ""}>
+                      <div className="text-[11px] font-medium text-zinc-500">
+                        Barcode
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs font-bold text-zinc-900">
+                        {bag.barcodeNo}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Manufacturing Date
-              </div>
-              <div className="mt-0.5 text-sm font-semibold text-zinc-900">
-                {fmtDateGB(bag.manufacturingDate || bag.packedDate)}
-              </div>
+          {customNote && (
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs font-medium text-teal-950">
+              {customNote}
             </div>
-            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Net Bag Weight
-              </div>
-              <div className="mt-0.5 font-mono text-sm font-semibold text-zinc-900">
-                {bag.qty.toFixed(3)} MT
-              </div>
-            </div>
-            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Material Size
-              </div>
-              <div className="mt-0.5 text-sm font-semibold text-zinc-900">
-                {bag.size}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Packed Silo
-              </div>
-              <div className="mt-0.5 text-sm font-semibold text-zinc-900">
-                {bag.silo}
-              </div>
-            </div>
-            <div className="col-span-2 flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-2.5">
-              <div>
-                <div className="text-[11px] font-medium text-zinc-500">
-                  Packing Lot Reference
-                </div>
-                <div className="mt-0.5 break-all font-mono text-xs font-semibold text-zinc-900">
-                  {bag.packingLot || bag.lot}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[11px] font-medium text-zinc-500">
-                  Barcode
-                </div>
-                <div className="mt-0.5 font-mono text-xs font-bold text-zinc-900">
-                  {bag.barcodeNo}
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
 
-          <div className="border-t border-zinc-100 pt-3 text-center text-[11px] font-medium tracking-wide text-zinc-400">
-            CHEMEMAN • Pure Solutions. Stronger Tomorrow.
-          </div>
+          {master.publicFooterNote.trim() && (
+            <div className="border-t border-zinc-100 pt-3 text-center text-[11px] font-medium tracking-wide text-zinc-400">
+              {master.publicFooterNote}
+            </div>
+          )}
         </div>
       </div>
     </main>

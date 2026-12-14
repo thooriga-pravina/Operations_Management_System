@@ -9,6 +9,7 @@ import {
   makeOpeningStockLot,
   makePackingLot,
   normalizeBarcode,
+  sanitizePublicFields,
   validBagWeight,
 } from "@/lib/quicklime";
 import {
@@ -65,6 +66,7 @@ export async function GET(request: NextRequest) {
           publicViewMode: true,
           publicImageId: true,
           publicRedirectUrl: true,
+          publicNote: true,
           stealthMode: true,
           isActive: true,
           packedDate: true,
@@ -105,6 +107,9 @@ export async function GET(request: NextRequest) {
       defaultPublicViewMode: master.defaultPublicViewMode,
       defaultPublicImageId: master.defaultPublicImageId,
       defaultPublicRedirectUrl: master.defaultPublicRedirectUrl,
+      publicBrandTitle: master.publicBrandTitle,
+      publicFooterNote: master.publicFooterNote,
+      publicVisibleFields: master.publicVisibleFields,
     },
   });
 }
@@ -175,6 +180,8 @@ export async function PATCH(request: NextRequest) {
     publicViewMode?: string;
     publicImageId?: string | null;
     publicRedirectUrl?: string;
+    publicVisibleFields?: string[] | null;
+    publicNote?: string;
     stealthMode?: boolean;
     isActive?: boolean;
     qty?: number | string;
@@ -234,6 +241,13 @@ export async function PATCH(request: NextRequest) {
       body.publicViewMode && validModes.includes(body.publicViewMode)
         ? body.publicViewMode
         : undefined;
+    let nextVisibleFields: string | undefined;
+    if (body.publicVisibleFields === null) {
+      nextVisibleFields = "";
+    } else if (body.publicVisibleFields !== undefined) {
+      const cleaned = sanitizePublicFields(body.publicVisibleFields);
+      if (cleaned) nextVisibleFields = JSON.stringify(cleaned);
+    }
 
     const updated = await prisma.bag.update({
       where: { id: body.bagId },
@@ -245,6 +259,12 @@ export async function PATCH(request: NextRequest) {
         ...(typeof body.publicRedirectUrl === "string"
           ? { publicRedirectUrl: body.publicRedirectUrl.trim() }
           : {}),
+        ...(nextVisibleFields !== undefined
+          ? { publicVisibleFields: nextVisibleFields }
+          : {}),
+        ...(typeof body.publicNote === "string"
+          ? { publicNote: body.publicNote.trim().slice(0, 280) }
+          : {}),
         ...(typeof body.stealthMode === "boolean"
           ? { stealthMode: body.stealthMode }
           : {}),
@@ -253,7 +273,8 @@ export async function PATCH(request: NextRequest) {
           : {}),
       },
     });
-    return NextResponse.json({ bag: updated });
+    const trace = await getBagFullTraceability(updated.id);
+    return NextResponse.json({ bag: trace });
   }
 
   if (body.action === "updateBagInternal" && body.bagId) {

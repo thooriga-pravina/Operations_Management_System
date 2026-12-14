@@ -22,7 +22,12 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { fmtDateGB } from "@/lib/quicklime";
+import {
+  DEFAULT_PUBLIC_FIELDS,
+  fmtDateGB,
+  PUBLIC_FIELD_OPTIONS,
+  type PublicFieldKey,
+} from "@/lib/quicklime";
 import { BagLabelModal, type LabelBagInfo } from "@/components/BagLabelModal";
 import {
   AlertBanner,
@@ -55,6 +60,7 @@ interface RecentBagRow {
   publicViewMode: string;
   publicImageId: string | null;
   publicRedirectUrl: string;
+  publicNote: string;
   stealthMode: boolean;
   isActive: boolean;
   packedDate: string;
@@ -87,6 +93,8 @@ interface FullBagDetail {
   publicViewMode: string;
   publicImage: { id: string; label: string } | null;
   publicRedirectUrl: string;
+  publicVisibleFields: PublicFieldKey[] | null;
+  publicNote: string;
   isActive: boolean;
   allocationStatus: string;
   dispatchInfo: {
@@ -107,6 +115,9 @@ interface MasterDefaults {
   defaultPublicViewMode: string;
   defaultPublicImageId: string | null;
   defaultPublicRedirectUrl: string;
+  publicBrandTitle: string;
+  publicFooterNote: string;
+  publicVisibleFields: PublicFieldKey[];
 }
 
 interface MasterOptions {
@@ -343,6 +354,51 @@ function ImageGalleryPicker({
   );
 }
 
+function PublicFieldsChecklist({
+  selected,
+  onChange,
+}: {
+  selected: PublicFieldKey[];
+  onChange: (next: PublicFieldKey[]) => void;
+}) {
+  const activeSet = new Set(selected);
+  return (
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+      {PUBLIC_FIELD_OPTIONS.map((opt) => {
+        const checked = activeSet.has(opt.key);
+        return (
+          <label
+            key={opt.key}
+            className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+              checked
+                ? "border-teal-500 bg-teal-50/70 text-teal-950"
+                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  onChange(
+                    PUBLIC_FIELD_OPTIONS.filter(
+                      (o) => o.key === opt.key || activeSet.has(o.key)
+                    ).map((o) => o.key)
+                  );
+                } else {
+                  onChange(selected.filter((k) => k !== opt.key));
+                }
+              }}
+              className="h-3.5 w-3.5 accent-teal-700"
+            />
+            <span className="truncate">{opt.label}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export function BarcodesClient({
   initialCounts,
   initialUnused,
@@ -387,6 +443,16 @@ export function BarcodesClient({
   const [globalRedirectUrl, setGlobalRedirectUrl] = useState(
     initialMasterDefaults.defaultPublicRedirectUrl
   );
+  const [globalBrandTitle, setGlobalBrandTitle] = useState(
+    initialMasterDefaults.publicBrandTitle
+  );
+  const [globalFooterNote, setGlobalFooterNote] = useState(
+    initialMasterDefaults.publicFooterNote
+  );
+  const [globalVisibleFields, setGlobalVisibleFields] = useState<
+    PublicFieldKey[]
+  >(initialMasterDefaults.publicVisibleFields ?? DEFAULT_PUBLIC_FIELDS);
+  const [showGlobalFields, setShowGlobalFields] = useState(false);
   const [savingGlobal, setSavingGlobal] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -404,6 +470,11 @@ export function BarcodesClient({
   const [outImageId, setOutImageId] = useState<string | null>(null);
   const [outRedirectUrl, setOutRedirectUrl] = useState("");
   const [outActive, setOutActive] = useState(true);
+  const [outVisibleFields, setOutVisibleFields] = useState<
+    PublicFieldKey[] | null
+  >(null);
+  const [outNote, setOutNote] = useState("");
+  const [showBagFields, setShowBagFields] = useState(false);
   const [savingOutside, setSavingOutside] = useState(false);
 
   // Inside edit state inside drawer
@@ -479,6 +550,11 @@ export function BarcodesClient({
       setGlobalMode(data.masterDefaults.defaultPublicViewMode);
       setGlobalImageId(data.masterDefaults.defaultPublicImageId);
       setGlobalRedirectUrl(data.masterDefaults.defaultPublicRedirectUrl);
+      setGlobalBrandTitle(data.masterDefaults.publicBrandTitle);
+      setGlobalFooterNote(data.masterDefaults.publicFooterNote);
+      setGlobalVisibleFields(
+        data.masterDefaults.publicVisibleFields ?? DEFAULT_PUBLIC_FIELDS
+      );
     }
   }
 
@@ -550,6 +626,9 @@ export function BarcodesClient({
           defaultPublicViewMode: globalMode,
           defaultPublicImageId: globalImageId || null,
           defaultPublicRedirectUrl: globalRedirectUrl,
+          publicBrandTitle: globalBrandTitle,
+          publicFooterNote: globalFooterNote,
+          publicVisibleFields: globalVisibleFields,
           applyToAllBags,
         }),
       });
@@ -608,6 +687,9 @@ export function BarcodesClient({
     setOutImageId(row.publicImageId);
     setOutRedirectUrl(row.publicRedirectUrl || "");
     setOutActive(row.isActive);
+    setOutVisibleFields(null);
+    setOutNote(row.publicNote || "");
+    setShowBagFields(Boolean(row.publicNote));
 
     try {
       const res = await fetch(
@@ -621,6 +703,9 @@ export function BarcodesClient({
         setOutImageId(b.publicImage?.id ?? row.publicImageId);
         setOutRedirectUrl(b.publicRedirectUrl || "");
         setOutActive(b.isActive);
+        setOutVisibleFields(b.publicVisibleFields ?? null);
+        setOutNote(b.publicNote || "");
+        setShowBagFields(Boolean(b.publicVisibleFields || b.publicNote));
 
         setInQty(b.qty.toFixed(3));
         setInSize(b.size);
@@ -658,6 +743,8 @@ export function BarcodesClient({
           publicViewMode: outMode,
           publicImageId: outImageId,
           publicRedirectUrl: outRedirectUrl,
+          publicVisibleFields: outVisibleFields,
+          publicNote: outNote,
           isActive: outActive,
         }),
       });
@@ -924,6 +1011,72 @@ export function BarcodesClient({
                 onUpload={uploadPublicImage}
                 onDelete={deletePublicImage}
               />
+
+              {/* Optional Collapsible Branding & Fields Picker */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70">
+                <button
+                  type="button"
+                  onClick={() => setShowGlobalFields((v) => !v)}
+                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-zinc-900">
+                      Customize Branding &amp; Which Details Outsiders See
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      Showing {globalVisibleFields.length} of{" "}
+                      {PUBLIC_FIELD_OPTIONS.length} safe fields • Brand:{" "}
+                      <span className="font-medium text-zinc-700">
+                        {globalBrandTitle || "Default"}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`h-4 w-4 text-zinc-500 transition ${
+                      showGlobalFields ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {showGlobalFields && (
+                  <div className="space-y-3 border-t border-zinc-200 p-3.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className={ui.label}>
+                          Header Brand Name (on /q/ QR Pass)
+                        </label>
+                        <input
+                          type="text"
+                          value={globalBrandTitle}
+                          onChange={(e) => setGlobalBrandTitle(e.target.value)}
+                          placeholder="e.g. THOORIGAI QUICKLIME"
+                          className={ui.input}
+                        />
+                      </div>
+                      <div>
+                        <label className={ui.label}>
+                          Footer Note / Customer Helpline
+                        </label>
+                        <input
+                          type="text"
+                          value={globalFooterNote}
+                          onChange={(e) => setGlobalFooterNote(e.target.value)}
+                          placeholder="e.g. Pure Solutions • +91 98..."
+                          className={ui.input}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Choose Safe Information Visible on Customer Card
+                      </div>
+                      <PublicFieldsChecklist
+                        selected={globalVisibleFields}
+                        onChange={setGlobalVisibleFields}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3">
                 <button
@@ -1539,6 +1692,75 @@ export function BarcodesClient({
                 onDelete={deletePublicImage}
                 allowUseDefaultOption
               />
+
+              {/* Collapsible Per-Bag Field & Message Customization */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70">
+                <button
+                  type="button"
+                  onClick={() => setShowBagFields((v) => !v)}
+                  className="flex w-full items-center justify-between px-3 py-2 text-left"
+                >
+                  <div>
+                    <div className="text-[11px] font-semibold text-zinc-900">
+                      Visible Fields &amp; Customer Note
+                    </div>
+                    <div className="text-[10px] text-zinc-500">
+                      {outVisibleFields
+                        ? `Custom: ${outVisibleFields.length} field(s) selected`
+                        : "Following Global field checkboxes"}
+                      {outNote.trim() ? " • Custom note attached" : ""}
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-zinc-500 transition ${
+                      showBagFields ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {showBagFields && (
+                  <div className="space-y-3 border-t border-zinc-200 p-3">
+                    <div>
+                      <label className={ui.label}>
+                        Custom Message Shown to Outsiders (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={280}
+                        value={outNote}
+                        onChange={(e) => setOutNote(e.target.value)}
+                        placeholder="e.g. Store in dry place • Use PPE during unloading"
+                        className={ui.input}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-zinc-700">
+                          Which Card Details to Show
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOutVisibleFields(
+                              outVisibleFields ? null : [...globalVisibleFields]
+                            )
+                          }
+                          className="text-[11px] font-semibold text-teal-700 hover:underline"
+                        >
+                          {outVisibleFields
+                            ? "Reset to Global Fields"
+                            : "Customize for This Bag"}
+                        </button>
+                      </div>
+                      {outVisibleFields && (
+                        <PublicFieldsChecklist
+                          selected={outVisibleFields}
+                          onChange={setOutVisibleFields}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Live Outside Preview */}
               <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">

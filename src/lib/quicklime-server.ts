@@ -2,11 +2,16 @@ import { prisma } from "@/lib/prisma";
 import { ensureSeeded } from "@/lib/seed";
 import {
   DEFAULT_MASTER_LISTS,
+  DEFAULT_PUBLIC_BRAND_TITLE,
+  DEFAULT_PUBLIC_FIELDS,
+  DEFAULT_PUBLIC_FOOTER_NOTE,
   isApprovedQc,
   isRejectedQc,
   monthEndDate,
   parseJsonStringArray,
+  parsePublicFieldsJson,
   shelfStatusAsOf,
+  type PublicFieldKey,
   type ShelfRules,
 } from "@/lib/quicklime";
 
@@ -28,6 +33,9 @@ export interface MasterSnapshot {
   defaultPublicViewMode: string;
   defaultPublicImageId: string | null;
   defaultPublicRedirectUrl: string;
+  publicBrandTitle: string;
+  publicFooterNote: string;
+  publicVisibleFields: PublicFieldKey[];
   packingTeam: Array<{
     id: string;
     employeeId: string;
@@ -105,6 +113,10 @@ export async function getMasterSnapshot(): Promise<MasterSnapshot> {
     defaultPublicViewMode: cfg?.defaultPublicViewMode ?? "customer_card",
     defaultPublicImageId: cfg?.defaultPublicImageId ?? publicImages[0]?.id ?? null,
     defaultPublicRedirectUrl: cfg?.defaultPublicRedirectUrl ?? "",
+    publicBrandTitle: cfg?.publicBrandTitle ?? DEFAULT_PUBLIC_BRAND_TITLE,
+    publicFooterNote: cfg?.publicFooterNote ?? DEFAULT_PUBLIC_FOOTER_NOTE,
+    publicVisibleFields:
+      parsePublicFieldsJson(cfg?.publicVisibleFields) ?? DEFAULT_PUBLIC_FIELDS,
     packingTeam: team
       .filter((t) => t.team === "packing")
       .map(({ id, employeeId, name, designation, active }) => ({
@@ -494,6 +506,8 @@ export async function getBagFullTraceability(bagId: string) {
         : null),
     publicRedirectUrl:
       bag.publicRedirectUrl || master.defaultPublicRedirectUrl,
+    publicVisibleFields: parsePublicFieldsJson(bag.publicVisibleFields),
+    publicNote: bag.publicNote,
     stealthMode: bag.stealthMode,
     isActive: bag.isActive,
     shelf,

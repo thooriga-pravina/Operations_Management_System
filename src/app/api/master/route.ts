@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { sanitizePublicFields } from "@/lib/quicklime";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
 
@@ -56,9 +57,18 @@ export async function PATCH(request: NextRequest) {
     "defaultPackingPersonId",
     "defaultQualityControllerId",
     "defaultPublicRedirectUrl",
+    "publicBrandTitle",
+    "publicFooterNote",
   ] as const) {
     if (typeof body[strKey] === "string") {
       data[strKey] = (body[strKey] as string).trim();
+    }
+  }
+
+  if (body.publicVisibleFields !== undefined) {
+    const cleanedFields = sanitizePublicFields(body.publicVisibleFields);
+    if (cleanedFields) {
+      data.publicVisibleFields = JSON.stringify(cleanedFields);
     }
   }
 
@@ -94,6 +104,7 @@ export async function PATCH(request: NextRequest) {
         publicViewMode: "inherit",
         publicImageId: null,
         publicRedirectUrl: "",
+        publicVisibleFields: "",
         stealthMode: false,
       },
     });

@@ -32,6 +32,7 @@ async function BarcodesContent() {
           publicViewMode: true,
           publicImageId: true,
           publicRedirectUrl: true,
+          publicNote: true,
           stealthMode: true,
           isActive: true,
           packedDate: true,
@@ -74,6 +75,9 @@ async function BarcodesContent() {
           defaultPublicViewMode: master.defaultPublicViewMode,
           defaultPublicImageId: master.defaultPublicImageId,
           defaultPublicRedirectUrl: master.defaultPublicRedirectUrl,
+          publicBrandTitle: master.publicBrandTitle,
+          publicFooterNote: master.publicFooterNote,
+          publicVisibleFields: master.publicVisibleFields,
         }}
         masterOptions={{
           kilns: master.kilns,
