@@ -86,19 +86,25 @@ async function ensureSupabaseBucket(
   let pending = ensuredBuckets.get(cacheKey);
   if (!pending) {
     pending = (async () => {
-      const res = await fetch(`${cfg.url}/storage/v1/bucket`, {
-        method: "POST",
-        headers: supabaseAuthHeaders(cfg.key, {
-          "Content-Type": "application/json",
-        }),
-        body: JSON.stringify({ id: bucket, name: bucket, public: false }),
-      });
-      if (!res.ok && res.status !== 409) {
-        const text = await res.text().catch(() => "");
-        if (!text.toLowerCase().includes("already exists")) {
-          ensuredBuckets.delete(cacheKey);
-          throw new Error(`Supabase bucket check failed (${res.status}): ${text}`);
+      try {
+        const res = await fetch(`${cfg.url}/storage/v1/bucket`, {
+          method: "POST",
+          headers: supabaseAuthHeaders(cfg.key, {
+            "Content-Type": "application/json",
+          }),
+          body: JSON.stringify({ id: bucket, name: bucket, public: false }),
+        });
+        if (!res.ok && res.status !== 409) {
+          const text = await res.text().catch(() => "");
+          if (!text.toLowerCase().includes("already exists")) {
+            throw new Error(
+              `Supabase bucket check failed (${res.status}): ${text}`
+            );
+          }
         }
+      } catch (err) {
+        ensuredBuckets.delete(cacheKey);
+        throw err;
       }
     })();
     ensuredBuckets.set(cacheKey, pending);
