@@ -1,0 +1,397 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("staff") // "admin" | "staff"
+  createdAt    DateTime @default(now())
+
+  bags     Bag[]
+  scanLogs ScanLog[]
+}
+
+model MasterConfig {
+  id                         String   @id @default("default")
+  kilns                      String // JSON array of strings
+  screens                    String // JSON array
+  sizes                      String // JSON array
+  silos                      String // JSON array
+  shifts                     String // JSON array
+  qualities                  String // JSON array
+  locations                  String // JSON array
+  shelfLife                  Int      @default(45)
+  w1                         Int      @default(15)
+  w2                         Int      @default(10)
+  dead                       Int      @default(5)
+  defaultPackingPersonId     String   @default("")
+  defaultQualityControllerId String   @default("")
+  openingMigrationClosed     Boolean  @default(false)
+  defaultPublicViewMode      String   @default("customer_card") // "customer_card" | "image_only" | "image_and_card" | "redirect"
+  defaultPublicImageId       String?
+  defaultPublicRedirectUrl   String   @default("")
+  updatedAt                  DateTime @updatedAt
+}
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  team        String // "packing" | "quality"
+  employeeId  String   @default("")
+  name        String
+  designation String   @default("")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@unique([team, name])
+}
+
+model Transporter {
+  id        String   @id @default(cuid())
+  code      String   @default("")
+  name      String
+  contact   String   @default("")
+  mobile    String   @default("")
+  altMobile String   @default("")
+  email     String   @default("")
+  address   String   @default("")
+  gst       String   @default("")
+  pan       String   @default("")
+  vendorId  String   @default("")
+  remarks   String   @default("")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model PublicImage {
+  id         String   @id @default(cuid())
+  label      String
+  storageKey String   @unique
+  mimeType   String
+  isBuiltIn  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  bags     Bag[]
+  scanLogs ScanLog[]
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  kind       String // "quality" | "dispatch" | "return"
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  storageKey String   @unique
+  createdAt  DateTime @default(now())
+}
+
+model BarcodeToken {
+  id               String    @id @default(cuid())
+  barcodeNo        String    @unique
+  ordinal          Int       @unique
+  qrToken          String    @unique
+  status           String    @default("UNUSED") // "UNUSED" | "USED" | "DAMAGED" | "CANCELLED"
+  exceptionRemarks String    @default("")
+  generatedAt      DateTime  @default(now())
+  usedAt           DateTime?
+}
+
+model Bag {
+  id                   String @id @default(cuid())
+  barcodeNo            String @unique
+  qrToken              String @unique
+  stockSource          String @default("NORMAL") // "NORMAL" | "OPENING_STOCK"
+  openingGroupId       String @default("")
+  openingGroupSequence Int    @default(0)
+  openingGroupNo       String @default("")
+  openingStockAsOf     String @default("")
+  originalLegacyLot    String @default("")
+  weightBasis          String @default("ACTUAL_INDIVIDUAL") // "ACTUAL_INDIVIDUAL" | "ESTIMATED_AVERAGE"
+
+  batchId           String
+  batchNo           String
+  packedDate        String
+  manufacturingDate String
+  shift             String
+  kiln              String
+  screen            String
+  size              String
+  silo              String
+  qty               Float
+  location          String
+  originalLocation  String @default("")
+  packedBy          String
+  remarks           String @default("")
+  packingLot        String
+  lot               String
+
+  quality         String  @default("Pending QC")
+  qualityApproved Boolean @default(false)
+  qcPurity        Float?
+  qcBy            String  @default("")
+  qcDate          String  @default("")
+  qcRemarks       String  @default("")
+  qcAttachmentId  String?
+  qcHistory       String  @default("[]") // JSON array
+
+  reQcRequired      Boolean @default(false)
+  reQcReason        String  @default("")
+  reQcSourceVehicle String  @default("")
+  reQcSourceInvoice String  @default("")
+  reQcRequestedDate String  @default("")
+  reQcRequestedBy   String  @default("")
+  reQcCompletedDate String  @default("")
+  reQcCompletedBy   String  @default("")
+  reQcFinalQuality  String  @default("")
+  reQcFinalLot      String  @default("")
+  previousQuality   String  @default("")
+  previousQcPurity  Float?
+  previousQcBy      String  @default("")
+  previousQcDate    String  @default("")
+  previousQcRemarks String  @default("")
+
+  publicViewMode    String  @default("inherit") // "inherit" | "customer_card" | "image_only" | "image_and_card" | "redirect"
+  publicImageId     String?
+  publicRedirectUrl String  @default("")
+  stealthMode       Boolean @default(false)
+  isActive          Boolean @default(true)
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  publicImage    PublicImage?    @relation(fields: [publicImageId], references: [id], onDelete: SetNull)
+  createdBy      User            @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  dispatchItems  DispatchItem[]
+  stockTransfers StockTransfer[]
+  scanLogs       ScanLog[]
+
+  @@index([packedDate])
+  @@index([batchId])
+  @@index([lot])
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  code        String   @default("")
+  name        String   @unique
+  destination String   @default("")
+  contact     String   @default("")
+  phone       String   @default("")
+  gst         String   @default("")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id             String   @id @default(cuid())
+  customerId     String
+  poNumber       String
+  poDate         String
+  poReceivedDate String
+  poApprovedDate String
+  size           String
+  quality        String
+  qty            Float
+  originalQty    Float
+  dueDate        String   @default("")
+  destination    String   @default("")
+  marketing      String   @default("")
+  remarks        String   @default("")
+  status         String   @default("Open") // "Open" | "Closed" | "Cancelled"
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  customer  Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  revisions PoRevision[]
+  plans     DispatchPlan[]
+
+  @@unique([customerId, poNumber])
+}
+
+model PoRevision {
+  id           String   @id @default(cuid())
+  poId         String
+  revisionNo   Int
+  date         String
+  previousSize String
+  newSize      String
+  previousQty  Float
+  newQty       Float
+  previousDue  String   @default("")
+  newDue       String   @default("")
+  reason       String
+  createdAt    DateTime @default(now())
+
+  po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+}
+
+model DispatchPlan {
+  id                String   @id @default(cuid())
+  date              String
+  poId              String
+  poNumber          String
+  customer          String
+  size              String
+  quality           String
+  qty               Float
+  destination       String   @default("")
+  remarks           String   @default("")
+  missReason        String   @default("")
+  missReasonRemarks String   @default("")
+  createdAt         DateTime @default(now())
+
+  po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+
+  @@index([date])
+}
+
+model DispatchBatch {
+  id                      String   @id @default(cuid())
+  truckBatchId            String   @unique
+  dispatchDate            String
+  transporterId           String   @default("")
+  transporterName         String   @default("")
+  vehicle                 String
+  invoice                 String   @default("")
+  poId                    String
+  poNumber                String
+  customer                String
+  destination             String   @default("")
+  poRequiredSize          String
+  quality                 String
+  plannedPrimaryBags      Int
+  alternateSize           String   @default("")
+  plannedAlternateBags    Int      @default(0)
+  alternateApproval       String   @default("")
+  loadingShift            String   @default("")
+  loadedBy                String
+  weighbridgeWeight       Float
+  packingTotalQty         Float
+  weightDifference        Float
+  weightVariancePct       Float
+  qcStatus                String   @default("Pending") // "Pending" | "Approved" | "Rejected"
+  dispatchQcDate          String   @default("")
+  dispatchQcBy            String   @default("")
+  dispatchQcRemarks       String   @default("")
+  certificateAttachmentId String?
+  createdAt               DateTime @default(now())
+
+  items           DispatchItem[]
+  customerReturns CustomerReturn[]
+
+  @@index([dispatchDate])
+  @@index([poId])
+}
+
+model DispatchItem {
+  id              String @id @default(cuid())
+  dispatchBatchId String
+  bagId           String
+  barcodeNo       String
+  lot             String
+  qty             Float
+  size            String
+  quality         String
+  packedDate      String
+  location        String
+
+  dispatchBatch DispatchBatch @relation(fields: [dispatchBatchId], references: [id], onDelete: Cascade)
+  bag           Bag           @relation(fields: [bagId], references: [id], onDelete: Cascade)
+
+  @@index([bagId])
+  @@index([barcodeNo])
+}
+
+model CustomerReturn {
+  id                      String   @id @default(cuid())
+  dispatchBatchId         String
+  originalPoId            String   @default("")
+  originalPoNumber        String   @default("")
+  originalInvoice         String   @default("")
+  originalCustomer        String   @default("")
+  originalVehicle         String   @default("")
+  rejectedDate            String
+  returnDate              String
+  returnVehicle           String
+  rejectionReason         String
+  customerQualityResult   String   @default("")
+  returnWeighbridgeWeight Float
+  returnQty               Float
+  qcDate                  String
+  qcBy                    String
+  purity                  Float
+  finalQuality            String
+  qcRemarks               String   @default("")
+  disposition             String
+  storageLocation         String   @default("")
+  newPoId                 String   @default("")
+  newPoNumber             String   @default("")
+  newCustomer             String   @default("")
+  newInvoice              String   @default("")
+  newDestination          String   @default("")
+  handledBy               String   @default("")
+  remarks                 String   @default("")
+  status                  String // "UNLOADED" | "DIVERTED" | "HOLD" | "SCRAP"
+  certificateAttachmentId String?
+  createdAt               DateTime @default(now())
+
+  dispatchBatch DispatchBatch @relation(fields: [dispatchBatchId], references: [id], onDelete: Cascade)
+}
+
+model StockTransfer {
+  id           String   @id @default(cuid())
+  transferId   String
+  date         String
+  bagId        String
+  barcodeNo    String
+  lot          String
+  packedDate   String
+  size         String
+  quality      String
+  qty          Float
+  fromLocation String
+  toLocation   String
+  by           String
+  reason       String
+  remarks      String   @default("")
+  createdAt    DateTime @default(now())
+
+  bag Bag @relation(fields: [bagId], references: [id], onDelete: Cascade)
+
+  @@index([transferId])
+  @@index([bagId])
+}
+
+model ScanLog {
+  id            String   @id @default(cuid())
+  bagId         String?
+  barcodeNo     String   @default("")
+  codeType      String // "qr" | "barcode"
+  viewerRole    String // "public" | "staff"
+  servedMode    String   @default("")
+  userId        String?
+  servedImageId String?
+  ipHash        String   @default("")
+  userAgent     String   @default("")
+  scannedAt     DateTime @default(now())
+
+  bag         Bag?         @relation(fields: [bagId], references: [id], onDelete: SetNull)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  servedImage PublicImage? @relation(fields: [servedImageId], references: [id], onDelete: SetNull)
+
+  @@index([bagId, scannedAt])
+  @@index([viewerRole, scannedAt])
+}

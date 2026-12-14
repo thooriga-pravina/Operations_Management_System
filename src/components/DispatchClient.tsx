@@ -1,0 +1,921 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Boxes, Plus, Scale, Truck } from "lucide-react";
+import { fmtDateGB } from "@/lib/quicklime";
+import type { MasterSnapshot } from "@/lib/quicklime-server";
+import {
+  AlertBanner,
+  KpiCard,
+  PageHeader,
+  ProgressBar,
+  SlideDrawer,
+  StatusBadge,
+  SurfaceCard,
+  ui,
+} from "@/components/ui";
+
+interface AvailableBag {
+  id: string;
+  barcodeNo: string;
+  lot: string;
+  packedDate: string;
+  size: string;
+  quality: string;
+  qty: number;
+  location: string;
+  shelf: { text: string; days: number | null };
+}
+
+interface OpenPO {
+  id: string;
+  poNumber: string;
+  customerName: string;
+  size: string;
+  quality: string;
+  destination: string;
+  balance: number;
+}
+
+interface DispatchBatchRow {
+  id: string;
+  truckBatchId: string;
+  dispatchDate: string;
+  transporterName: string;
+  vehicle: string;
+  invoice: string;
+  customer: string;
+  sizesText: string;
+  bagsCount: number;
+  packingTotalQty: number;
+  weighbridgeWeight: number;
+  weightDifference: number;
+  weightVariancePct: number;
+  lotsCount: number;
+  oldestPacked: string;
+  newestPacked: string;
+  loadedBy: string;
+  qcStatus: string;
+}
+
+export function DispatchClient({
+  master,
+  initialAvailable,
+  initialOpenPOs,
+  initialBatches,
+  initialShareMonth,
+  initialTransporterShare,
+  initialTotalQty,
+  initialTotalTrucks,
+  today,
+}: {
+  master: MasterSnapshot;
+  initialAvailable: AvailableBag[];
+  initialOpenPOs: OpenPO[];
+  initialBatches: DispatchBatchRow[];
+  initialShareMonth: string;
+  initialTransporterShare: Array<{
+    name: string;
+    qty: number;
+    trips: number;
+  }>;
+  initialTotalQty: number;
+  initialTotalTrucks: number;
+  today: string;
+}) {
+  const [available, setAvailable] = useState<AvailableBag[]>(initialAvailable);
+  const [openPOs, setOpenPOs] = useState<OpenPO[]>(initialOpenPOs);
+  const [batches, setBatches] = useState<DispatchBatchRow[]>(initialBatches);
+  const [shareMonth, setShareMonth] = useState(initialShareMonth);
+  const [transporterShare, setTransporterShare] = useState(
+    initialTransporterShare
+  );
+  const [shareTotalQty, setShareTotalQty] = useState(initialTotalQty);
+  const [shareTotalTrucks, setShareTotalTrucks] = useState(initialTotalTrucks);
+
+  const [tab, setTab] = useState<"history" | "fifo" | "transporters">(
+    "history"
+  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const defaultLoadedBy =
+    master.packingTeam.find((p) => p.id === master.defaultPackingPersonId)
+      ?.name ??
+    master.packingTeam.find((p) => p.active)?.name ??
+    "";
+
+  const [dispatchDate, setDispatchDate] = useState(today);
+  const [transporterId, setTransporterId] = useState(
+    master.transporters.find((t) => t.active)?.id ?? ""
+  );
+  const [vehicle, setVehicle] = useState("");
+  const [invoice, setInvoice] = useState("");
+  const [poId, setPoId] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [destination, setDestination] = useState("");
+  const [size, setSize] = useState(master.sizes[0] ?? "");
+  const [quality, setQuality] = useState(master.qualities[0] ?? "");
+  const [primaryBags, setPrimaryBags] = useState(3);
+  const [alternateSize, setAlternateSize] = useState("");
+  const [alternateBags, setAlternateBags] = useState(0);
+  const [alternateApproval, setAlternateApproval] = useState("");
+  const [loadingShift, setLoadingShift] = useState(master.shifts[0] ?? "A");
+  const [loadedBy, setLoadedBy] = useState(defaultLoadedBy);
+  const [weighbridgeWeight, setWeighbridgeWeight] = useState("");
+
+  const [selectedBagIds, setSelectedBagIds] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState<"" | "FIFO" | "MANUAL">(
+    ""
+  );
+  const [fifoFilterSize, setFifoFilterSize] = useState("");
+  const [fifoFilterQuality, setFifoFilterQuality] = useState("");
+
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function reload(nextMonth = shareMonth) {
+    const res = await fetch(
+      `/api/dispatch?shareMonth=${encodeURIComponent(nextMonth)}`
+    );
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      availableBags: AvailableBag[];
+      openPOs: OpenPO[];
+      batches: DispatchBatchRow[];
+      transporterShare: typeof transporterShare;
+      transporterTotalQty: number;
+      transporterTotalTrucks: number;
+    };
+    setAvailable(data.availableBags);
+    setOpenPOs(data.openPOs);
+    setBatches(data.batches);
+    setTransporterShare(data.transporterShare);
+    setShareTotalQty(data.transporterTotalQty);
+    setShareTotalTrucks(data.transporterTotalTrucks);
+  }
+
+  const eligibleForTruck = useMemo(() => {
+    const allowed = new Set([size]);
+    if (alternateBags > 0 && alternateSize) allowed.add(alternateSize);
+    return available.filter(
+      (b) => b.quality === quality && allowed.has(b.size)
+    );
+  }, [available, size, quality, alternateBags, alternateSize]);
+
+  function generateLoadingRows() {
+    setError(null);
+    setNotice(null);
+    const total = Number(primaryBags) + Number(alternateBags);
+    if (
+      !dispatchDate ||
+      !transporterId ||
+      !vehicle.trim() ||
+      !poId ||
+      !size ||
+      !quality ||
+      !loadingShift ||
+      !loadedBy
+    ) {
+      setError("Complete all truck header fields and Customer PO.");
+      return;
+    }
+    if (total < 1) {
+      setError("Enter at least 1 bag.");
+      return;
+    }
+    if (
+      alternateBags > 0 &&
+      (!alternateSize || alternateSize === size || !alternateApproval.trim())
+    ) {
+      setError(
+        "Mixed-size loading requires a distinct alternate size and approval reference."
+      );
+      return;
+    }
+    setSelectedBagIds(Array(total).fill(""));
+    setSelectionMode("");
+  }
+
+  function applyFifoSelection() {
+    setError(null);
+    if (selectedBagIds.length === 0) {
+      setError("Generate loading rows first.");
+      return;
+    }
+    const primaryMatches = eligibleForTruck
+      .filter((b) => b.size === size)
+      .slice(0, primaryBags);
+    if (primaryMatches.length < primaryBags) {
+      setError(
+        `Only ${primaryMatches.length} QC-approved FIFO bags available for ${size}.`
+      );
+      return;
+    }
+    const altMatches =
+      alternateBags > 0
+        ? eligibleForTruck
+            .filter((b) => b.size === alternateSize)
+            .slice(0, alternateBags)
+        : [];
+    if (altMatches.length < alternateBags) {
+      setError(
+        `Only ${altMatches.length} QC-approved FIFO bags available for alternate size ${alternateSize}.`
+      );
+      return;
+    }
+    setSelectedBagIds([...primaryMatches, ...altMatches].map((b) => b.id));
+    setSelectionMode("FIFO");
+  }
+
+  function enableManualSelection() {
+    if (selectedBagIds.length === 0) {
+      setError("Generate loading rows first.");
+      return;
+    }
+    setSelectionMode("MANUAL");
+    setSelectedBagIds(Array(selectedBagIds.length).fill(""));
+  }
+
+  async function saveDispatch() {
+    setError(null);
+    setNotice(null);
+    if (selectedBagIds.length === 0 || selectedBagIds.some((id) => !id)) {
+      setError("Select all bags before saving dispatch.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dispatchDate,
+          transporterId,
+          vehicle,
+          invoice,
+          poId,
+          customer,
+          destination,
+          size,
+          quality,
+          primaryBags,
+          alternateSize,
+          alternateBags,
+          alternateApproval,
+          loadingShift,
+          loadedBy,
+          weighbridgeWeight: Number(weighbridgeWeight),
+          bagIds: selectedBagIds,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Failed to save truck dispatch.");
+        return;
+      }
+      setSelectedBagIds([]);
+      setSelectionMode("");
+      setVehicle("");
+      setInvoice("");
+      setWeighbridgeWeight("");
+      setDrawerOpen(false);
+      setNotice("Truck loading saved and routed to Gate Dispatch QC.");
+      await reload();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const chosenBags = selectedBagIds
+    .map((id) => available.find((b) => b.id === id))
+    .filter((b): b is AvailableBag => Boolean(b));
+  const packedTotal = chosenBags.reduce((s, b) => s + b.qty, 0);
+  const wb = Number(weighbridgeWeight || 0);
+  const diff = wb - packedTotal;
+  const variancePct = packedTotal ? (diff / packedTotal) * 100 : 0;
+
+  const fifoFiltered = available.filter((b) => {
+    if (fifoFilterSize && b.size !== fifoFilterSize) return false;
+    if (fifoFilterQuality && b.quality !== fifoFilterQuality) return false;
+    return true;
+  });
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Logistics & Yard"
+        title="Truck Loading & Dispatch Ledger"
+        description="Assemble FIFO or manual truck loads against open POs with weighbridge variance monitoring."
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setDrawerOpen(true);
+            }}
+            className={ui.btnTeal}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Load New Truck
+          </button>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <KpiCard
+          label="Ready QC-Approved Bags"
+          value={available.length}
+          tone="teal"
+          icon={<Boxes className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Monthly Approved Tonnage"
+          value={`${shareTotalQty.toFixed(3)} MT`}
+          tone="emerald"
+          icon={<Scale className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Monthly Approved Trucks"
+          value={shareTotalTrucks}
+          tone="zinc"
+          icon={<Truck className="h-4 w-4" />}
+        />
+      </div>
+
+      <AlertBanner
+        type="success"
+        message={notice}
+        action={
+          <Link href="/dispatch-qc" className={ui.btnTeal}>
+            Approve at Gate QC
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      />
+
+      <SurfaceCard
+        title="Dispatch Operations"
+        action={
+          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+            {(
+              [
+                ["history", `Dispatches (${batches.length})`],
+                ["fifo", `FIFO Queue (${available.length})`],
+                ["transporters", "Transporter Share"],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setTab(k)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  tab === k
+                    ? "bg-white text-zinc-950 shadow-2xs"
+                    : "text-zinc-500 hover:text-zinc-900"
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {tab === "history" && (
+          <div className={ui.tableWrap}>
+            <table className="w-full min-w-[1050px] text-left">
+              <thead className={ui.thead}>
+                <tr>
+                  <th className={ui.th}>Date &amp; Truck</th>
+                  <th className={ui.th}>Customer &amp; Invoice</th>
+                  <th className={ui.th}>Size Mix &amp; Bags</th>
+                  <th className={ui.th}>Packing vs Weighbridge</th>
+                  <th className={ui.th}>Variance</th>
+                  <th className={ui.th}>Gate QC</th>
+                </tr>
+              </thead>
+              <tbody>
+                {batches.map((b) => (
+                  <tr key={b.id} className={ui.tr}>
+                    <td className={ui.td}>
+                      <div className="font-mono font-bold text-zinc-950">
+                        {b.vehicle}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        {fmtDateGB(b.dispatchDate)} • {b.transporterName}
+                      </div>
+                    </td>
+                    <td className={ui.td}>
+                      <div className="font-medium text-zinc-900">
+                        {b.customer}
+                      </div>
+                      <div className="font-mono text-xs text-zinc-500">
+                        {b.invoice || "No invoice"}
+                      </div>
+                    </td>
+                    <td className={ui.td}>
+                      <div>{b.sizesText}</div>
+                      <div className="text-[11px] text-zinc-400">
+                        {b.bagsCount} bags
+                      </div>
+                    </td>
+                    <td className={`${ui.td} font-mono text-xs`}>
+                      {b.packingTotalQty.toFixed(3)} /{" "}
+                      {b.weighbridgeWeight.toFixed(3)} MT
+                    </td>
+                    <td className={`${ui.td} font-mono text-xs`}>
+                      <span
+                        className={
+                          Math.abs(b.weightDifference) > 0.1
+                            ? "font-bold text-rose-700"
+                            : "text-zinc-700"
+                        }
+                      >
+                        {b.weightDifference >= 0 ? "+" : ""}
+                        {b.weightDifference.toFixed(3)} MT
+                      </span>
+                    </td>
+                    <td className={ui.td}>
+                      <StatusBadge
+                        tone={
+                          b.qcStatus === "Approved"
+                            ? "emerald"
+                            : b.qcStatus === "Rejected"
+                              ? "rose"
+                              : "amber"
+                        }
+                      >
+                        {b.qcStatus}
+                      </StatusBadge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === "fifo" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={fifoFilterSize}
+                onChange={(e) => setFifoFilterSize(e.target.value)}
+                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+              >
+                <option value="">All Sizes</option>
+                {master.sizes.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <select
+                value={fifoFilterQuality}
+                onChange={(e) => setFifoFilterQuality(e.target.value)}
+                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+              >
+                <option value="">All Qualities</option>
+                {master.qualities.map((q) => (
+                  <option key={q}>{q}</option>
+                ))}
+              </select>
+            </div>
+            <div className={ui.tableWrap}>
+              <table className="w-full min-w-[900px] text-left">
+                <thead className={ui.thead}>
+                  <tr>
+                    <th className={ui.th}>FIFO Rank</th>
+                    <th className={ui.th}>Barcode</th>
+                    <th className={ui.th}>Lot / Packed</th>
+                    <th className={ui.th}>Spec / Weight</th>
+                    <th className={ui.th}>Location</th>
+                    <th className={ui.th}>Shelf Remaining</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fifoFiltered.map((b, idx) => (
+                    <tr key={b.id} className={ui.tr}>
+                      <td className={`${ui.td} font-mono font-bold text-teal-700`}>
+                        #{idx + 1}
+                      </td>
+                      <td className={`${ui.td} font-mono font-bold text-zinc-950`}>
+                        {b.barcodeNo}
+                      </td>
+                      <td className={ui.td}>
+                        <div className="font-mono text-xs">{b.lot}</div>
+                        <div className="text-[11px] text-zinc-400">
+                          {fmtDateGB(b.packedDate)}
+                        </div>
+                      </td>
+                      <td className={ui.td}>
+                        {b.size} • {b.quality} ({b.qty.toFixed(3)} MT)
+                      </td>
+                      <td className={ui.td}>{b.location}</td>
+                      <td className={ui.td}>
+                        <StatusBadge
+                          tone={
+                            (b.shelf.days ?? 99) <= 5
+                              ? "rose"
+                              : (b.shelf.days ?? 99) <= 15
+                                ? "amber"
+                                : "emerald"
+                          }
+                        >
+                          {b.shelf.text}{" "}
+                          {b.shelf.days != null ? `(${b.shelf.days}d)` : ""}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab === "transporters" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs text-zinc-500">
+                Approved Monthly Dispatch Share
+              </div>
+              <input
+                type="month"
+                value={shareMonth}
+                onChange={(e) => {
+                  setShareMonth(e.target.value);
+                  void reload(e.target.value);
+                }}
+                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+              />
+            </div>
+            {transporterShare.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+                No approved dispatches in {shareMonth}.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {transporterShare.map((r) => {
+                  const pct = shareTotalQty ? (r.qty / shareTotalQty) * 100 : 0;
+                  return (
+                    <div
+                      key={r.name}
+                      className="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4"
+                    >
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-zinc-950">
+                          {r.name} ({r.trips} trips)
+                        </span>
+                        <span className="font-mono font-bold text-teal-800">
+                          {r.qty.toFixed(3)} MT ({pct.toFixed(1)}%)
+                        </span>
+                      </div>
+                      <ProgressBar pct={pct} tone="teal" />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </SurfaceCard>
+
+      <SlideDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Assemble Truck Loading Batch"
+        subtitle="Select PO, truck weight, and load bags via FIFO priority or manual scan"
+      >
+        <div className="space-y-4">
+          <AlertBanner type="error" message={error} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className={ui.label}>Dispatch Date</label>
+              <input
+                type="date"
+                value={dispatchDate}
+                onChange={(e) => setDispatchDate(e.target.value)}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Transporter</label>
+              <select
+                value={transporterId}
+                onChange={(e) => setTransporterId(e.target.value)}
+                className={ui.select}
+              >
+                <option value="">Select transporter</option>
+                {master.transporters
+                  .filter((t) => t.active)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.code ? `${t.code} - ` : ""}
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Truck Number *</label>
+              <input
+                type="text"
+                value={vehicle}
+                onChange={(e) => setVehicle(e.target.value.toUpperCase())}
+                placeholder="e.g. MH12TR4092"
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Invoice No.</label>
+              <input
+                type="text"
+                value={invoice}
+                onChange={(e) => setInvoice(e.target.value)}
+                className={ui.input}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className={ui.label}>Customer PO *</label>
+              <select
+                value={poId}
+                onChange={(e) => {
+                  setPoId(e.target.value);
+                  const po = openPOs.find((p) => p.id === e.target.value);
+                  if (po) {
+                    setSize(po.size);
+                    setQuality(po.quality);
+                    setCustomer(po.customerName);
+                    setDestination(po.destination);
+                  }
+                }}
+                className={ui.select}
+              >
+                <option value="">Select open PO</option>
+                {openPOs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.customerName} • {p.poNumber} • Bal {p.balance.toFixed(3)}{" "}
+                    MT
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Customer</label>
+              <input
+                type="text"
+                value={customer}
+                onChange={(e) => setCustomer(e.target.value)}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Destination</label>
+              <input
+                type="text"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>PO Required Size</label>
+              <select
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+                className={ui.select}
+              >
+                {master.sizes.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Required Quality</label>
+              <select
+                value={quality}
+                onChange={(e) => setQuality(e.target.value)}
+                className={ui.select}
+              >
+                {master.qualities.map((q) => (
+                  <option key={q}>{q}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Primary Size Bags</label>
+              <input
+                type="number"
+                min={0}
+                value={primaryBags}
+                onChange={(e) => setPrimaryBags(Number(e.target.value))}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Alternate Size (Mixed Load)</label>
+              <select
+                value={alternateSize}
+                onChange={(e) => setAlternateSize(e.target.value)}
+                className={ui.select}
+              >
+                <option value="">None</option>
+                {master.sizes.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Alternate Bags Count</label>
+              <input
+                type="number"
+                min={0}
+                value={alternateBags}
+                onChange={(e) => setAlternateBags(Number(e.target.value))}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Alternate Approval Ref.</label>
+              <input
+                type="text"
+                value={alternateApproval}
+                onChange={(e) => setAlternateApproval(e.target.value)}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Loading Shift</label>
+              <select
+                value={loadingShift}
+                onChange={(e) => setLoadingShift(e.target.value)}
+                className={ui.select}
+              >
+                {master.shifts.map((sh) => (
+                  <option key={sh}>{sh}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ui.label}>Loaded By</label>
+              <select
+                value={loadedBy}
+                onChange={(e) => setLoadedBy(e.target.value)}
+                className={ui.select}
+              >
+                <option value="">Select person</option>
+                {master.packingTeam
+                  .filter((p) => p.active)
+                  .map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={ui.label}>Weighbridge Weight (MT) *</label>
+              <input
+                type="number"
+                step="0.001"
+                value={weighbridgeWeight}
+                onChange={(e) => setWeighbridgeWeight(e.target.value)}
+                className={`${ui.input} font-mono`}
+              />
+            </div>
+          </div>
+
+          {/* Live Weight Reconciliation Strip */}
+          <div className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-center text-xs">
+            <div>
+              <span className="text-zinc-500">Bag Sum</span>
+              <div className="font-mono font-bold text-zinc-950">
+                {packedTotal.toFixed(3)} MT
+              </div>
+            </div>
+            <div>
+              <span className="text-zinc-500">Weighbridge</span>
+              <div className="font-mono font-bold text-zinc-950">
+                {wb.toFixed(3)} MT
+              </div>
+            </div>
+            <div>
+              <span className="text-zinc-500">Variance</span>
+              <div
+                className={`font-mono font-bold ${
+                  Math.abs(variancePct) > 0.5
+                    ? "text-rose-700"
+                    : "text-teal-700"
+                }`}
+              >
+                {diff >= 0 ? "+" : ""}
+                {diff.toFixed(3)} MT
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={generateLoadingRows}
+              className={ui.btnPrimary}
+            >
+              Generate Rows
+            </button>
+            {selectedBagIds.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={applyFifoSelection}
+                  className={
+                    selectionMode === "FIFO" ? ui.btnTeal : ui.btnSecondary
+                  }
+                >
+                  Auto-Pick FIFO
+                </button>
+                <button
+                  type="button"
+                  onClick={enableManualSelection}
+                  className={
+                    selectionMode === "MANUAL" ? ui.btnTeal : ui.btnSecondary
+                  }
+                >
+                  Manual Pick
+                </button>
+                <button
+                  type="button"
+                  onClick={saveDispatch}
+                  disabled={saving}
+                  className={ui.btnTeal}
+                >
+                  {saving ? "Saving..." : "Submit Truck"}
+                </button>
+              </>
+            )}
+          </div>
+
+          {selectedBagIds.length > 0 && (
+            <div className={ui.tableWrap}>
+              <table className="w-full text-left">
+                <thead className={ui.thead}>
+                  <tr>
+                    <th className={ui.th}>#</th>
+                    <th className={ui.th}>Bag</th>
+                    <th className={ui.th}>Size</th>
+                    <th className={ui.th}>MT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedBagIds.map((bagId, idx) => {
+                    const b = available.find((x) => x.id === bagId);
+                    return (
+                      <tr key={idx} className={ui.tr}>
+                        <td className={ui.td}>{idx + 1}</td>
+                        <td className={ui.td}>
+                          <select
+                            disabled={selectionMode !== "MANUAL"}
+                            value={bagId}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (
+                                val &&
+                                selectedBagIds.some(
+                                  (existing, i) => i !== idx && existing === val
+                                )
+                              ) {
+                                setError(
+                                  "Barcode already assigned to another slot."
+                                );
+                                return;
+                              }
+                              setSelectedBagIds((prev) =>
+                                prev.map((id, i) => (i === idx ? val : id))
+                              );
+                            }}
+                            className="w-full rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs disabled:bg-zinc-50"
+                          >
+                            <option value="">Select Bag</option>
+                            {eligibleForTruck.map((optBag) => (
+                              <option key={optBag.id} value={optBag.id}>
+                                {optBag.barcodeNo} | {fmtDateGB(optBag.packedDate)}{" "}
+                                | {optBag.qty.toFixed(3)} MT
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className={ui.td}>{b?.size ?? ""}</td>
+                        <td className={`${ui.td} font-mono`}>
+                          {b ? b.qty.toFixed(3) : ""}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </SlideDrawer>
+    </div>
+  );
+}

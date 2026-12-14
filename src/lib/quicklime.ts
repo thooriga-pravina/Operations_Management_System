@@ -1,0 +1,266 @@
+export interface ShelfRules {
+  shelfLife: number;
+  w1: number;
+  w2: number;
+  dead: number;
+}
+
+export const DEFAULT_MASTER_LISTS = {
+  kilns: ["Kiln 1", "Kiln 2"],
+  screens: ["Kiln 1 Screen", "Kiln 2 Screen"],
+  sizes: [
+    "K1 Size 1",
+    "K1 Size 2",
+    "K1 Size 3",
+    "K1 Size 4",
+    "K2 Size 1",
+    "K2 Size 2",
+    "K2 Size 3",
+    "K2 Size 4",
+  ],
+  silos: [
+    "Silo 1",
+    "Silo 2",
+    "Silo 3",
+    "Silo 4",
+    "Silo 5",
+    "Silo 6",
+    "Silo 7",
+    "Silo 8",
+  ],
+  shifts: ["A", "B", "C"],
+  qualities: ["High Purity", "Low Purity"],
+  locations: ["Quicklime Storage Area", "Warehouse Storage Area"],
+  shelfLife: 45,
+  w1: 15,
+  w2: 10,
+  dead: 5,
+};
+
+export const DISPATCH_MISS_REASONS = [
+  "Stock Not Available",
+  "Customer Hold",
+  "Vehicle Not Available",
+  "Quality Issue",
+  "Production Shortage",
+  "PO / Commercial Hold",
+  "Customer Rescheduled",
+  "Other",
+] as const;
+
+export const RETURN_DISPOSITIONS = [
+  "Unload to Plant Storage",
+  "Divert to Another Customer",
+  "Hold for Management Decision",
+  "Scrap / Dispose",
+] as const;
+
+export const TRANSFER_REASONS = [
+  "Space shortage",
+  "FIFO arrangement",
+  "Customer reservation",
+  "Repacking",
+  "Operational requirement",
+  "Other",
+] as const;
+
+export function parseJsonStringArray(raw: string, fallback: string[]): string[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return fallback;
+    const clean = parsed
+      .filter((x): x is string => typeof x === "string")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    return clean.length > 0 ? clean : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function fmtDateGB(dateStr: string | null | undefined): string {
+  if (!dateStr) return "-";
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-GB");
+}
+
+export function yymmdd(dateStr: string): string {
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "000000";
+  return (
+    String(d.getFullYear()).slice(2) +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    String(d.getDate()).padStart(2, "0")
+  );
+}
+
+export function monthEndDate(monthStr: string): string {
+  const [y, m] = monthStr.split("-").map(Number);
+  if (!y || !m) return new Date().toISOString().slice(0, 10);
+  const d = new Date(Date.UTC(y, m, 0));
+  return d.toISOString().slice(0, 10);
+}
+
+export function normalizeBarcode(raw: unknown): string {
+  let x = String(raw ?? "").trim().toUpperCase();
+  x = x.replace(/^QL(CUSTOMER|BAG):/, "");
+  if (/^\d{1,5}$/.test(x)) return x.padStart(5, "0");
+  if (/^[A-Z]\d{1,4}$/.test(x)) return x[0] + x.slice(1).padStart(4, "0");
+  return "";
+}
+
+export function barcodeOrdinal(code: string): number {
+  const x = normalizeBarcode(code);
+  if (!x) return 0;
+  if (/^\d{5}$/.test(x)) return Number(x);
+  return 99999 + (x.charCodeAt(0) - 65) * 9999 + Number(x.slice(1));
+}
+
+export function barcodeFromOrdinal(n: number): string {
+  const num = Number(n);
+  if (num >= 1 && num <= 99999) return String(num).padStart(5, "0");
+  const k = num - 99999;
+  if (k < 1 || k > 26 * 9999) return "";
+  const letter = String.fromCharCode(65 + Math.floor((k - 1) / 9999));
+  const rem = ((k - 1) % 9999) + 1;
+  return letter + String(rem).padStart(4, "0");
+}
+
+export function packingSequenceCode(seq = 1): string {
+  const cycle = 26 * 999;
+  let n = Math.floor(Number(seq) || 1);
+  n = (((n - 1) % cycle) + cycle) % cycle;
+  const letter = String.fromCharCode(65 + Math.floor(n / 999));
+  const number = (n % 999) + 1;
+  return `${letter}${String(number).padStart(3, "0")}`;
+}
+
+export function makePackingBatchNo(
+  f: { packedDate: string; kiln: string; shift: string },
+  seq = 1
+): string {
+  const k = String(f.kiln || "K").replace(/[^0-9]/g, "") || "1";
+  const sh = String(f.shift || "S")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase();
+  return `PB-${yymmdd(f.packedDate)}-K${String(k).padStart(2, "0")}-${sh}-${packingSequenceCode(seq)}`;
+}
+
+export function makePackingLot(
+  f: {
+    kiln: string;
+    size: string;
+    silo: string;
+    packedDate: string;
+    shift: string;
+  },
+  seq = 1
+): string {
+  const k = f.kiln === "Kiln 1" ? "K1" : f.kiln === "Kiln 2" ? "K2" : "K0";
+  return `${k}-PENDING-${f.size.replace(/\s+/g, "")}-${f.silo.replace(/\s+/g, "")}-${yymmdd(f.packedDate)}-${f.shift}-${packingSequenceCode(seq)}`;
+}
+
+export function makeFinalLot(f: {
+  kiln: string;
+  quality: string;
+  size: string;
+  silo: string;
+  packedDate: string;
+  shift: string;
+}): string {
+  const k = f.kiln === "Kiln 1" ? "K1" : f.kiln === "Kiln 2" ? "K2" : "K0";
+  const q = f.quality === "High Purity" ? "HP" : "LP";
+  return `${k}-${q}-${f.size.replace(/\s+/g, "")}-${f.silo.replace(/\s+/g, "")}-${yymmdd(f.packedDate)}-${f.shift}`;
+}
+
+export function makeOpeningStockLot(
+  f: { kiln: string; quality: string; size: string; packedDate: string },
+  seq = 1
+): string {
+  const k = f.kiln === "Kiln 1" ? "K1" : f.kiln === "Kiln 2" ? "K2" : "K0";
+  const q =
+    f.quality === "High Purity"
+      ? "HP"
+      : f.quality === "Low Purity"
+        ? "LP"
+        : "PENDING";
+  const sz = String(f.size || "SIZE")
+    .replace(/\s+/g, "")
+    .replace(/[^A-Za-z0-9-]/g, "");
+  return `OS-${k}-${q}-${sz}-${yymmdd(f.packedDate)}-B${String(seq || 1).padStart(3, "0")}`;
+}
+
+export function makeOpeningGroupNo(asOf: string, seq: number): string {
+  return `OS-${String(asOf || "2026-10-01").replace(/-/g, "").slice(2)}-${String(seq).padStart(3, "0")}`;
+}
+
+export function validBagWeight(w: unknown): boolean {
+  const s = String(w ?? "").trim();
+  const n = Number(s);
+  return s !== "" && Number.isFinite(n) && n >= 0.6 && n <= 1.4;
+}
+
+export function distributeOpeningWeights(
+  totalQty: number,
+  count: number
+): string[] | null {
+  const milli = Math.round(Number(totalQty || 0) * 1000);
+  if (!(milli > 0) || !Number.isInteger(count) || count < 1) return null;
+  const base = Math.floor(milli / count);
+  const rem = milli - base * count;
+  const arr = Array.from(
+    { length: count },
+    (_, i) => (base + (i < rem ? 1 : 0)) / 1000
+  );
+  if (arr.some((x) => x < 0.6 || x > 1.4)) return null;
+  return arr.map((x) => x.toFixed(3));
+}
+
+export interface ShelfInfo {
+  text:
+    | "DISPATCHED"
+    | "EXPIRED"
+    | "DEAD WARNING"
+    | "2ND WARNING"
+    | "1ST WARNING"
+    | "SAFE";
+  cls: "dispatched" | "expired" | "dead" | "second" | "first" | "safe";
+  days: number | null;
+  endDate: string;
+}
+
+export function shelfStatusAsOf(
+  packedDate: string,
+  refDateStr: string,
+  rules: ShelfRules,
+  isDispatched = false
+): ShelfInfo {
+  const end = new Date(`${packedDate}T00:00:00`);
+  end.setDate(end.getDate() + Number(rules.shelfLife || 45));
+  const ref = new Date(`${refDateStr}T00:00:00`);
+  const days = Math.ceil((end.getTime() - ref.getTime()) / 86400000);
+  const endDate = Number.isNaN(end.getTime())
+    ? ""
+    : end.toISOString().slice(0, 10);
+
+  if (isDispatched) {
+    return { text: "DISPATCHED", cls: "dispatched", days: null, endDate };
+  }
+  if (days < 0) return { text: "EXPIRED", cls: "expired", days, endDate };
+  if (days <= rules.dead)
+    return { text: "DEAD WARNING", cls: "dead", days, endDate };
+  if (days <= rules.w2)
+    return { text: "2ND WARNING", cls: "second", days, endDate };
+  if (days <= rules.w1)
+    return { text: "1ST WARNING", cls: "first", days, endDate };
+  return { text: "SAFE", cls: "safe", days, endDate };
+}
+
+export function isRejectedQc(status: string | null | undefined): boolean {
+  return /reject|return/i.test(String(status || ""));
+}
+
+export function isApprovedQc(status: string | null | undefined): boolean {
+  return /^approved$/i.test(String(status || "").trim());
+}

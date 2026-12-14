@@ -1,0 +1,80 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { AppShell } from "@/components/AppShell";
+import { BarcodesClient } from "@/components/BarcodesClient";
+import { prisma } from "@/lib/prisma";
+import { getMasterSnapshot } from "@/lib/quicklime-server";
+import { requireServerUser } from "@/lib/server-guard";
+
+async function BarcodesContent() {
+  await connection();
+  const user = await requireServerUser();
+  const [master, tokens, bags] = await Promise.all([
+    getMasterSnapshot(),
+    prisma.barcodeToken.findMany({ orderBy: { ordinal: "asc" } }),
+    prisma.bag.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 150,
+      select: {
+        id: true,
+        barcodeNo: true,
+        qrToken: true,
+        size: true,
+        qty: true,
+        lot: true,
+        quality: true,
+        qualityApproved: true,
+        publicViewMode: true,
+        publicImageId: true,
+        stealthMode: true,
+        isActive: true,
+        packedDate: true,
+      },
+    }),
+  ]);
+
+  const counts = {
+    total: tokens.length,
+    unused: tokens.filter((t) => t.status === "UNUSED").length,
+    used: tokens.filter((t) => t.status === "USED").length,
+    damaged: tokens.filter((t) => t.status === "DAMAGED").length,
+    cancelled: tokens.filter((t) => t.status === "CANCELLED").length,
+  };
+
+  return (
+    <AppShell user={user}>
+      <BarcodesClient
+        initialCounts={counts}
+        initialUnused={tokens.filter((t) => t.status === "UNUSED").slice(0, 120)}
+        initialExceptions={tokens
+          .filter((t) => t.status === "DAMAGED" || t.status === "CANCELLED")
+          .slice(-50)
+          .reverse()}
+        initialBags={bags}
+        publicImages={master.publicImages.map(({ id, label }) => ({
+          id,
+          label,
+        }))}
+        initialMasterDefaults={{
+          defaultPublicViewMode: master.defaultPublicViewMode,
+          defaultPublicImageId: master.defaultPublicImageId,
+          defaultPublicRedirectUrl: master.defaultPublicRedirectUrl,
+        }}
+      />
+    </AppShell>
+  );
+}
+
+export default function BarcodesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#f5f7fa] p-8 text-sm text-slate-500">
+          Loading Barcode Management...
+        </div>
+      }
+    >
+      <BarcodesContent />
+    </Suspense>
+  );
+}
