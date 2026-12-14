@@ -325,10 +325,24 @@ export async function readAttachmentFile(storageKey: string): Promise<Buffer> {
 }
 
 export async function deleteAttachmentFile(storageKey: string): Promise<void> {
+  return deleteStoredObject("attachments", ATTACHMENT_ROOT, storageKey);
+}
+
+export async function deleteUploadedImage(storageKey: string): Promise<void> {
+  return deleteStoredObject("images", UPLOAD_ROOT, storageKey);
+}
+
+async function deleteStoredObject(
+  kind: "images" | "attachments",
+  localRoot: string,
+  storageKey: string
+): Promise<void> {
   const supa = getSupabaseConfig();
   if (supa) {
-    await supabaseDeleteObject(supa, supa.attachmentsBucket, storageKey);
+    const bucket =
+      kind === "images" ? supa.imagesBucket : supa.attachmentsBucket;
+    await supabaseDeleteObject(supa, bucket, storageKey);
     return;
   }
-  await fs.unlink(resolveSafePath(ATTACHMENT_ROOT, storageKey)).catch(() => null);
+  await fs.unlink(resolveSafePath(localRoot, storageKey)).catch(() => null);
 }

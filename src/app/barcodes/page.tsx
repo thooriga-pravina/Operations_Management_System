@@ -3,35 +3,42 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { BarcodesClient } from "@/components/BarcodesClient";
 import { prisma } from "@/lib/prisma";
-import { getMasterSnapshot } from "@/lib/quicklime-server";
+import {
+  getBagAllocationMaps,
+  getMasterSnapshot,
+} from "@/lib/quicklime-server";
 import { requireServerUser } from "@/lib/server-guard";
 
 async function BarcodesContent() {
   await connection();
   const user = await requireServerUser();
-  const [master, tokens, bags] = await Promise.all([
-    getMasterSnapshot(),
-    prisma.barcodeToken.findMany({ orderBy: { ordinal: "asc" } }),
-    prisma.bag.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 150,
-      select: {
-        id: true,
-        barcodeNo: true,
-        qrToken: true,
-        size: true,
-        qty: true,
-        lot: true,
-        quality: true,
-        qualityApproved: true,
-        publicViewMode: true,
-        publicImageId: true,
-        stealthMode: true,
-        isActive: true,
-        packedDate: true,
-      },
-    }),
-  ]);
+  const [master, tokens, bags, { allocatedByBagId, approvedByBagId }] =
+    await Promise.all([
+      getMasterSnapshot(),
+      prisma.barcodeToken.findMany({ orderBy: { ordinal: "asc" } }),
+      prisma.bag.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          barcodeNo: true,
+          qrToken: true,
+          size: true,
+          qty: true,
+          lot: true,
+          quality: true,
+          qualityApproved: true,
+          qcPurity: true,
+          publicViewMode: true,
+          publicImageId: true,
+          publicRedirectUrl: true,
+          stealthMode: true,
+          isActive: true,
+          packedDate: true,
+        },
+      }),
+      getBagAllocationMaps(),
+    ]);
 
   const counts = {
     total: tokens.length,
@@ -50,15 +57,34 @@ async function BarcodesContent() {
           .filter((t) => t.status === "DAMAGED" || t.status === "CANCELLED")
           .slice(-50)
           .reverse()}
-        initialBags={bags}
-        publicImages={master.publicImages.map(({ id, label }) => ({
+        initialBags={bags.map((b) => ({
+          ...b,
+          dispatchStatus: approvedByBagId.has(b.id)
+            ? "DISPATCHED"
+            : allocatedByBagId.has(b.id)
+              ? "PENDING DISPATCH QC"
+              : "AVAILABLE",
+        }))}
+        publicImages={master.publicImages.map(({ id, label, isBuiltIn }) => ({
           id,
           label,
+          isBuiltIn,
         }))}
         initialMasterDefaults={{
           defaultPublicViewMode: master.defaultPublicViewMode,
           defaultPublicImageId: master.defaultPublicImageId,
           defaultPublicRedirectUrl: master.defaultPublicRedirectUrl,
+        }}
+        masterOptions={{
+          kilns: master.kilns,
+          screens: master.screens,
+          sizes: master.sizes,
+          silos: master.silos,
+          shifts: master.shifts,
+          qualities: master.qualities,
+          locations: master.locations,
+          packingTeam: master.packingTeam.filter((m) => m.active).map((m) => m.name),
+          qualityTeam: master.qualityTeam.filter((m) => m.active).map((m) => m.name),
         }}
       />
     </AppShell>

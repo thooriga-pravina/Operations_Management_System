@@ -3,8 +3,16 @@ import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { generateQrToken } from "@/lib/codes";
 import { prisma } from "@/lib/prisma";
-import { barcodeFromOrdinal, normalizeBarcode } from "@/lib/quicklime";
 import {
+  barcodeFromOrdinal,
+  makeFinalLot,
+  makeOpeningStockLot,
+  makePackingLot,
+  normalizeBarcode,
+  validBagWeight,
+} from "@/lib/quicklime";
+import {
+  getBagAllocationMaps,
   getBagFullTraceability,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
@@ -35,31 +43,35 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ token, bag: trace });
   }
 
-  const [master, tokens, bags] = await Promise.all([
-    getMasterSnapshot(),
-    prisma.barcodeToken.findMany({
-      orderBy: { ordinal: "asc" },
-    }),
-    prisma.bag.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 150,
-      select: {
-        id: true,
-        barcodeNo: true,
-        qrToken: true,
-        size: true,
-        qty: true,
-        lot: true,
-        quality: true,
-        qualityApproved: true,
-        publicViewMode: true,
-        publicImageId: true,
-        stealthMode: true,
-        isActive: true,
-        packedDate: true,
-      },
-    }),
-  ]);
+  const [master, tokens, bags, { allocatedByBagId, approvedByBagId }] =
+    await Promise.all([
+      getMasterSnapshot(),
+      prisma.barcodeToken.findMany({
+        orderBy: { ordinal: "asc" },
+      }),
+      prisma.bag.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          barcodeNo: true,
+          qrToken: true,
+          size: true,
+          qty: true,
+          lot: true,
+          quality: true,
+          qualityApproved: true,
+          qcPurity: true,
+          publicViewMode: true,
+          publicImageId: true,
+          publicRedirectUrl: true,
+          stealthMode: true,
+          isActive: true,
+          packedDate: true,
+        },
+      }),
+      getBagAllocationMaps(),
+    ]);
 
   const counts = {
     total: tokens.length,
@@ -76,8 +88,19 @@ export async function GET(request: NextRequest) {
       .filter((t) => t.status === "DAMAGED" || t.status === "CANCELLED")
       .slice(-50)
       .reverse(),
-    recentBags: bags,
-    publicImages: master.publicImages.map(({ id, label }) => ({ id, label })),
+    recentBags: bags.map((b) => ({
+      ...b,
+      dispatchStatus: approvedByBagId.has(b.id)
+        ? "DISPATCHED"
+        : allocatedByBagId.has(b.id)
+          ? "PENDING DISPATCH QC"
+          : "AVAILABLE",
+    })),
+    publicImages: master.publicImages.map(({ id, label, isBuiltIn }) => ({
+      id,
+      label,
+      isBuiltIn,
+    })),
     masterDefaults: {
       defaultPublicViewMode: master.defaultPublicViewMode,
       defaultPublicImageId: master.defaultPublicImageId,
@@ -142,7 +165,8 @@ export async function PATCH(request: NextRequest) {
       | "markException"
       | "restoreUnused"
       | "updateBagPublicView"
-      | "bulkUpdatePublicView";
+      | "bulkUpdatePublicView"
+      | "updateBagInternal";
     barcodeNo?: string;
     status?: "DAMAGED" | "CANCELLED";
     remarks?: string;
@@ -153,6 +177,21 @@ export async function PATCH(request: NextRequest) {
     publicRedirectUrl?: string;
     stealthMode?: boolean;
     isActive?: boolean;
+    qty?: number | string;
+    size?: string;
+    kiln?: string;
+    screen?: string;
+    silo?: string;
+    shift?: string;
+    location?: string;
+    packedDate?: string;
+    manufacturingDate?: string;
+    packedBy?: string;
+    quality?: string;
+    qcPurity?: number | string | null;
+    qcBy?: string;
+    qcDate?: string;
+    qcRemarks?: string;
   };
 
   const validModes = [
@@ -215,6 +254,165 @@ export async function PATCH(request: NextRequest) {
       },
     });
     return NextResponse.json({ bag: updated });
+  }
+
+  if (body.action === "updateBagInternal" && body.bagId) {
+    const bag = await prisma.bag.findUnique({ where: { id: body.bagId } });
+    if (!bag) {
+      return NextResponse.json({ error: "Bag not found." }, { status: 404 });
+    }
+
+    const { allocatedByBagId } = await getBagAllocationMaps();
+    const isAllocated = allocatedByBagId.has(bag.id);
+
+    const nextQty =
+      body.qty !== undefined ? Number(body.qty) : Number(bag.qty);
+    if (!validBagWeight(nextQty)) {
+      return NextResponse.json(
+        { error: "Bag weight must be between 0.600 and 1.400 MT." },
+        { status: 400 }
+      );
+    }
+
+    const nextSize = body.size?.trim() || bag.size;
+    const nextQuality = body.quality?.trim() || bag.quality;
+    const nextPurity =
+      body.qcPurity === null || body.qcPurity === ""
+        ? null
+        : body.qcPurity !== undefined
+          ? Number(body.qcPurity)
+          : bag.qcPurity;
+    if (
+      nextPurity !== null &&
+      (!Number.isFinite(nextPurity) || nextPurity <= 0 || nextPurity > 100)
+    ) {
+      return NextResponse.json(
+        { error: "Tested purity must be between 0 and 100%." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      isAllocated &&
+      (Math.abs(nextQty - bag.qty) > 0.0001 ||
+        nextSize !== bag.size ||
+        nextQuality !== bag.quality)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Weight, Size, and Quality Grade are locked because this bag is assigned to a truck dispatch.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const nextKiln = body.kiln?.trim() || bag.kiln;
+    const nextScreen = body.screen?.trim() || bag.screen;
+    const nextSilo = body.silo?.trim() || bag.silo;
+    const nextShift = body.shift?.trim() || bag.shift;
+    const nextLocation = body.location?.trim() || bag.location;
+    const nextPackedDate = body.packedDate?.trim() || bag.packedDate;
+    const nextMfgDate =
+      body.manufacturingDate?.trim() || nextPackedDate || bag.manufacturingDate;
+    const nextPackedBy = body.packedBy?.trim() || bag.packedBy;
+    const nextRemarks =
+      typeof body.remarks === "string" ? body.remarks.trim() : bag.remarks;
+    const nextApproved = nextQuality !== "Pending QC";
+    const nextQcBy =
+      typeof body.qcBy === "string" ? body.qcBy.trim() : bag.qcBy;
+    const nextQcDate =
+      typeof body.qcDate === "string" ? body.qcDate.trim() : bag.qcDate;
+    const nextQcRemarks =
+      typeof body.qcRemarks === "string"
+        ? body.qcRemarks.trim()
+        : bag.qcRemarks;
+
+    let nextPackingLot = bag.packingLot;
+    let nextLot = bag.lot;
+    if (!isAllocated) {
+      if (bag.stockSource === "OPENING_STOCK") {
+        nextLot = makeOpeningStockLot(
+          {
+            kiln: nextKiln,
+            quality: nextApproved ? nextQuality : "Pending QC",
+            size: nextSize,
+            packedDate: nextPackedDate,
+          },
+          bag.openingGroupSequence || 1
+        );
+        nextPackingLot = nextLot;
+      } else {
+        const seqMatch = bag.packingLot.match(/-([A-Z]\d{3})$/);
+        const seq = seqMatch ? undefined : 1;
+        if (seq) {
+          nextPackingLot = makePackingLot(
+            {
+              kiln: nextKiln,
+              size: nextSize,
+              silo: nextSilo,
+              packedDate: nextPackedDate,
+              shift: nextShift,
+            },
+            seq
+          );
+        } else {
+          const base = makePackingLot(
+            {
+              kiln: nextKiln,
+              size: nextSize,
+              silo: nextSilo,
+              packedDate: nextPackedDate,
+              shift: nextShift,
+            },
+            1
+          ).replace(/-[A-Z]\d{3}$/, "");
+          nextPackingLot = `${base}-${seqMatch![1]}`;
+        }
+        nextLot = nextApproved
+          ? makeFinalLot({
+              kiln: nextKiln,
+              quality: nextQuality,
+              size: nextSize,
+              silo: nextSilo,
+              packedDate: nextPackedDate,
+              shift: nextShift,
+            })
+          : nextPackingLot;
+      }
+    }
+
+    await prisma.bag.update({
+      where: { id: bag.id },
+      data: {
+        ...(isAllocated
+          ? {}
+          : {
+              qty: Number(nextQty.toFixed(3)),
+              size: nextSize,
+              kiln: nextKiln,
+              screen: nextScreen,
+              silo: nextSilo,
+              shift: nextShift,
+              packedDate: nextPackedDate,
+              manufacturingDate: nextMfgDate,
+              quality: nextQuality,
+              qualityApproved: nextApproved,
+              qcPurity: nextApproved ? nextPurity : null,
+              packingLot: nextPackingLot,
+              lot: nextLot,
+            }),
+        location: nextLocation,
+        packedBy: nextPackedBy,
+        remarks: nextRemarks,
+        qcBy: nextQcBy,
+        qcDate: nextQcDate,
+        qcRemarks: nextQcRemarks,
+      },
+    });
+
+    const trace = await getBagFullTraceability(bag.id);
+    return NextResponse.json({ bag: trace });
   }
 
   const norm = normalizeBarcode(body.barcodeNo);

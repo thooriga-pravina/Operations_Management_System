@@ -9,10 +9,7 @@ import {
   normalizeBarcode,
   validBagWeight,
 } from "@/lib/quicklime";
-import {
-  getBagAllocationMaps,
-  getMasterSnapshot,
-} from "@/lib/quicklime-server";
+import { getBagAllocationMaps } from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
@@ -173,8 +170,6 @@ export async function POST(request: NextRequest) {
     seq
   );
 
-  const master = await getMasterSnapshot();
-
   await prisma.$transaction(async (tx) => {
     for (const r of normalizedRows) {
       const tok = tokenMap.get(r.barcodeNo)!;
@@ -206,7 +201,7 @@ export async function POST(request: NextRequest) {
           quality: "Pending QC",
           qualityApproved: false,
           publicViewMode: "inherit",
-          publicImageId: master.defaultPublicImageId,
+          publicImageId: null,
           createdById: user.id,
         },
       });

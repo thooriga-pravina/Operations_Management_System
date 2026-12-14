@@ -205,12 +205,14 @@ export function SlideDrawer({
   subtitle,
   onClose,
   children,
+  widthClass = "max-w-2xl",
 }: {
   open: boolean;
   title: string;
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
+  widthClass?: string;
 }) {
   if (!open) return null;
   return (
@@ -220,7 +222,9 @@ export function SlideDrawer({
         aria-hidden="true"
         onClick={onClose}
       />
-      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div
+        className={`relative z-10 flex h-full w-full ${widthClass} flex-col bg-white shadow-2xl`}
+      >
         <div className="flex items-start justify-between border-b border-zinc-200 px-6 py-4">
           <div>
             <h2 className="text-base font-bold text-zinc-950">{title}</h2>

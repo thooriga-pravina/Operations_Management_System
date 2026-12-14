@@ -88,6 +88,17 @@ export async function PATCH(request: NextRequest) {
     data,
   });
 
+  if (body.applyToAllBags === true) {
+    await prisma.bag.updateMany({
+      data: {
+        publicViewMode: "inherit",
+        publicImageId: null,
+        publicRedirectUrl: "",
+        stealthMode: false,
+      },
+    });
+  }
+
   const master = await getMasterSnapshot();
   return NextResponse.json({ master });
 }

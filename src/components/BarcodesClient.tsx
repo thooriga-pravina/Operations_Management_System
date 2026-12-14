@@ -6,17 +6,21 @@ import {
   AlertOctagon,
   ArrowRight,
   Barcode,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
-  Eye,
   ImagePlus,
   Layers,
+  Lock,
+  Pencil,
   Plus,
   Printer,
   QrCode,
   Save,
   ScanLine,
   Search,
+  Trash2,
 } from "lucide-react";
 import { fmtDateGB } from "@/lib/quicklime";
 import { BagLabelModal, type LabelBagInfo } from "@/components/BagLabelModal";
@@ -47,16 +51,56 @@ interface RecentBagRow {
   lot: string;
   quality: string;
   qualityApproved: boolean;
+  qcPurity: number | null;
   publicViewMode: string;
   publicImageId: string | null;
+  publicRedirectUrl: string;
   stealthMode: boolean;
   isActive: boolean;
   packedDate: string;
+  dispatchStatus: string;
+}
+
+interface FullBagDetail {
+  id: string;
+  barcodeNo: string;
+  qrToken: string;
+  packedDate: string;
+  manufacturingDate: string;
+  shift: string;
+  kiln: string;
+  screen: string;
+  size: string;
+  silo: string;
+  qty: number;
+  location: string;
+  packedBy: string;
+  remarks: string;
+  lot: string;
+  quality: string;
+  qualityApproved: boolean;
+  qcPurity: number | null;
+  qcBy: string;
+  qcDate: string;
+  qcRemarks: string;
+  rawPublicViewMode: string;
+  publicViewMode: string;
+  publicImage: { id: string; label: string } | null;
+  publicRedirectUrl: string;
+  isActive: boolean;
+  allocationStatus: string;
+  dispatchInfo: {
+    truckBatchId: string;
+    vehicle: string;
+    poNumber: string;
+    customer: string;
+  } | null;
 }
 
 interface ImageOption {
   id: string;
   label: string;
+  isBuiltIn: boolean;
 }
 
 interface MasterDefaults {
@@ -65,13 +109,239 @@ interface MasterDefaults {
   defaultPublicRedirectUrl: string;
 }
 
+interface MasterOptions {
+  kilns: string[];
+  screens: string[];
+  sizes: string[];
+  silos: string[];
+  shifts: string[];
+  qualities: string[];
+  locations: string[];
+  packingTeam: string[];
+  qualityTeam: string[];
+}
+
+const SIMPLE_MODE_CARDS = [
+  {
+    value: "image_only",
+    title: "Image Only",
+    hint: "Shows strictly your photo — zero factory data",
+  },
+  {
+    value: "customer_card",
+    title: "Product Pass",
+    hint: "Shows verified CaO purity, weight & date",
+  },
+  {
+    value: "image_and_card",
+    title: "Image + Pass",
+    hint: "Photo banner above the verified product card",
+  },
+] as const;
+
 const MODE_LABELS: Record<string, string> = {
-  inherit: "Use Global Default",
-  customer_card: "Customer Card Only",
-  image_only: "Public Image Only (Stealth)",
-  image_and_card: "Image + Customer Card",
+  inherit: "Following Global Default",
+  customer_card: "Product Pass",
+  image_only: "Image Only",
+  image_and_card: "Image + Pass",
   redirect: "Website Redirect",
 };
+
+function ModeChoiceGrid({
+  mode,
+  redirectUrl,
+  onSelectMode,
+  onChangeRedirectUrl,
+}: {
+  mode: string;
+  redirectUrl: string;
+  onSelectMode: (nextMode: string) => void;
+  onChangeRedirectUrl: (url: string) => void;
+}) {
+  const [showRedirect, setShowRedirect] = useState(mode === "redirect");
+
+  return (
+    <div className="space-y-2.5">
+      <div className="grid gap-2 sm:grid-cols-3">
+        {SIMPLE_MODE_CARDS.map((card) => {
+          const active = mode === card.value;
+          return (
+            <button
+              key={card.value}
+              type="button"
+              onClick={() => {
+                setShowRedirect(false);
+                onSelectMode(card.value);
+              }}
+              className={`rounded-xl border p-3 text-left transition ${
+                active
+                  ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/20"
+                  : "border-zinc-200 bg-white hover:border-zinc-300"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-950">
+                  {card.title}
+                </span>
+                {active && (
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-white">
+                    <Check className="h-2.5 w-2.5" />
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-zinc-500">
+                {card.hint}
+              </p>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            const next = !showRedirect;
+            setShowRedirect(next);
+            if (next) onSelectMode("redirect");
+          }}
+          className={`text-[11px] font-medium transition ${
+            mode === "redirect" || showRedirect
+              ? "text-teal-700 underline"
+              : "text-zinc-500 hover:text-zinc-800"
+          }`}
+        >
+          {mode === "redirect"
+            ? "Using Website Redirect URL"
+            : "Or redirect outsiders to a website URL instead"}
+        </button>
+      </div>
+
+      {(showRedirect || mode === "redirect") && (
+        <div>
+          <label className={ui.label}>Website Redirect URL</label>
+          <input
+            type="url"
+            value={redirectUrl}
+            onChange={(e) => onChangeRedirectUrl(e.target.value)}
+            placeholder="https://your-company.com/product"
+            className={ui.input}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ImageGalleryPicker({
+  images,
+  selectedId,
+  uploading,
+  onSelect,
+  onUpload,
+  onDelete,
+  allowUseDefaultOption,
+}: {
+  images: ImageOption[];
+  selectedId: string | null;
+  uploading: boolean;
+  onSelect: (id: string | null) => void;
+  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onDelete: (img: ImageOption) => void;
+  allowUseDefaultOption?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+          Showcase Image
+        </span>
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100">
+          <ImagePlus className="h-3.5 w-3.5" />
+          <span>{uploading ? "Uploading..." : "+ Upload Image"}</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={uploading}
+            onChange={onUpload}
+            className="hidden"
+          />
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {allowUseDefaultOption && (
+          <button
+            type="button"
+            onClick={() => onSelect(null)}
+            className={`flex flex-col items-center justify-center rounded-xl border p-2.5 text-center transition ${
+              selectedId === null
+                ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/20"
+                : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+            }`}
+          >
+            <QrCode className="h-6 w-6 text-zinc-500" />
+            <span className="mt-1.5 text-[11px] font-semibold text-zinc-800">
+              Use Global Image
+            </span>
+          </button>
+        )}
+
+        {images.map((img) => {
+          const active = selectedId === img.id;
+          return (
+            <div
+              key={img.id}
+              className={`group relative overflow-hidden rounded-xl border bg-white transition ${
+                active
+                  ? "border-teal-600 ring-2 ring-teal-600/20"
+                  : "border-zinc-200 hover:border-zinc-300"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelect(img.id)}
+                className="block w-full text-left"
+              >
+                <div className="flex h-20 w-full items-center justify-center bg-zinc-50 p-1.5">
+                  <img
+                    src={`/api/images/${encodeURIComponent(img.id)}/file`}
+                    alt={img.label}
+                    className="max-h-full max-w-full rounded-lg object-contain"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-1 border-t border-zinc-100 px-2 py-1.5">
+                  <span className="truncate text-[11px] font-medium text-zinc-800">
+                    {img.label}
+                  </span>
+                  {active && (
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
+                      <Check className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </div>
+              </button>
+
+              {!img.isBuiltIn && (
+                <button
+                  type="button"
+                  title={`Delete "${img.label}"`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(img);
+                  }}
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-lg border border-rose-200 bg-white/95 text-rose-600 shadow-xs transition hover:bg-rose-600 hover:text-white"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export function BarcodesClient({
   initialCounts,
@@ -80,6 +350,7 @@ export function BarcodesClient({
   initialBags,
   publicImages: initialImages,
   initialMasterDefaults,
+  masterOptions,
 }: {
   initialCounts: {
     total: number;
@@ -93,6 +364,7 @@ export function BarcodesClient({
   initialBags: RecentBagRow[];
   publicImages: ImageOption[];
   initialMasterDefaults: MasterDefaults;
+  masterOptions: MasterOptions;
 }) {
   const [counts, setCounts] = useState(initialCounts);
   const [unused, setUnused] = useState<TokenItem[]>(initialUnused);
@@ -101,29 +373,56 @@ export function BarcodesClient({
   const [publicImages, setPublicImages] =
     useState<ImageOption[]>(initialImages);
 
-  const [tab, setTab] = useState<"qr_control" | "stickers" | "exceptions">(
-    "qr_control"
-  );
+  const [tab, setTab] = useState<"qr_control" | "stickers">("qr_control");
+  const [showTools, setShowTools] = useState(false);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
-  const [studioBag, setStudioBag] = useState<RecentBagRow | null>(null);
 
-  // Global Default Bar (eliminates trip to Settings)
+  // Global Default
   const [globalMode, setGlobalMode] = useState(
     initialMasterDefaults.defaultPublicViewMode
   );
-  const [globalImageId, setGlobalImageId] = useState(
-    initialMasterDefaults.defaultPublicImageId ?? ""
+  const [globalImageId, setGlobalImageId] = useState<string | null>(
+    initialMasterDefaults.defaultPublicImageId ?? initialImages[0]?.id ?? null
   );
   const [globalRedirectUrl, setGlobalRedirectUrl] = useState(
     initialMasterDefaults.defaultPublicRedirectUrl
   );
+  const [savingGlobal, setSavingGlobal] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
-  // Bulk Bag Update
+  // Bags filter & bulk update
+  const [search, setSearch] = useState("");
   const [selectedBagIds, setSelectedBagIds] = useState<Set<string>>(new Set());
-  const [bulkMode, setBulkMode] = useState("image_only");
-  const [bulkImageId, setBulkImageId] = useState(
-    initialImages[0]?.id ?? ""
-  );
+
+  // Unified Outside + Inside Bag Drawer
+  const [editingBagRow, setEditingBagRow] = useState<RecentBagRow | null>(null);
+  const [bagDetail, setBagDetail] = useState<FullBagDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Outside edit state inside drawer
+  const [outMode, setOutMode] = useState("inherit");
+  const [outImageId, setOutImageId] = useState<string | null>(null);
+  const [outRedirectUrl, setOutRedirectUrl] = useState("");
+  const [outActive, setOutActive] = useState(true);
+  const [savingOutside, setSavingOutside] = useState(false);
+
+  // Inside edit state inside drawer
+  const [inQty, setInQty] = useState("1.000");
+  const [inSize, setInSize] = useState("");
+  const [inKiln, setInKiln] = useState("");
+  const [inScreen, setInScreen] = useState("");
+  const [inSilo, setInSilo] = useState("");
+  const [inShift, setInShift] = useState("");
+  const [inLocation, setInLocation] = useState("");
+  const [inPackedDate, setInPackedDate] = useState("");
+  const [inPackedBy, setInPackedBy] = useState("");
+  const [inRemarks, setInRemarks] = useState("");
+  const [inQuality, setInQuality] = useState("");
+  const [inPurity, setInPurity] = useState("");
+  const [inQcBy, setInQcBy] = useState("");
+  const [inQcDate, setInQcDate] = useState("");
+  const [inQcRemarks, setInQcRemarks] = useState("");
+  const [savingInside, setSavingInside] = useState(false);
 
   // Generator + Lookup + Exceptions
   const [genCount, setGenCount] = useState(20);
@@ -178,7 +477,7 @@ export function BarcodesClient({
     if (data.publicImages) setPublicImages(data.publicImages);
     if (data.masterDefaults) {
       setGlobalMode(data.masterDefaults.defaultPublicViewMode);
-      setGlobalImageId(data.masterDefaults.defaultPublicImageId ?? "");
+      setGlobalImageId(data.masterDefaults.defaultPublicImageId);
       setGlobalRedirectUrl(data.masterDefaults.defaultPublicRedirectUrl);
     }
   }
@@ -188,51 +487,236 @@ export function BarcodesClient({
     if (!file) return;
     setError(null);
     setNotice(null);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("label", file.name.replace(/\.[^.]+$/, ""));
-    const res = await fetch("/api/images", { method: "POST", body: fd });
-    const data = (await res.json()) as {
-      image?: ImageOption;
-      error?: string;
-    };
-    e.target.value = "";
-    if (!res.ok || !data.image) {
-      setError(data.error || "Image upload failed.");
-      return;
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("label", file.name.replace(/\.[^.]+$/, ""));
+      const res = await fetch("/api/images", { method: "POST", body: fd });
+      const data = (await res.json()) as {
+        image?: ImageOption;
+        error?: string;
+      };
+      e.target.value = "";
+      if (!res.ok || !data.image) {
+        setError(data.error || "Image upload failed.");
+        return;
+      }
+      setPublicImages((prev) => [data.image!, ...prev]);
+      setGlobalImageId(data.image.id);
+      if (editingBagRow) {
+        setOutImageId(data.image.id);
+      }
+      setNotice(
+        `Uploaded "${data.image.label}". Click "Apply to All Bags" or save on a bag to publish it.`
+      );
+    } finally {
+      setUploadingImage(false);
     }
-    setPublicImages((prev) => [data.image!, ...prev]);
-    setGlobalImageId(data.image.id);
-    setBulkImageId(data.image.id);
-    if (studioBag) {
-      setStudioBag({ ...studioBag, publicImageId: data.image.id });
-    }
-    setNotice(
-      `Uploaded "${data.image.label}". Select it below or apply to bags in one click.`
-    );
   }
 
-  async function saveGlobalDefaults() {
+  async function deletePublicImage(img: ImageOption) {
+    if (
+      !window.confirm(
+        `Delete uploaded image "${img.label}" permanently from storage? Any bags using it will fall back to the default showcase image.`
+      )
+    ) {
+      return;
+    }
     setError(null);
     setNotice(null);
-    const res = await fetch("/api/master", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        defaultPublicViewMode: globalMode,
-        defaultPublicImageId: globalImageId || null,
-        defaultPublicRedirectUrl: globalRedirectUrl,
-      }),
+    const res = await fetch(`/api/images/${encodeURIComponent(img.id)}`, {
+      method: "DELETE",
     });
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
-      setError(data.error || "Failed to save global defaults.");
+      setError(data.error || "Failed to delete image.");
       return;
     }
+    if (outImageId === img.id) setOutImageId(null);
+    setNotice(`Deleted "${img.label}".`);
+    await reloadData();
+  }
+
+  async function saveGlobalDefaults(applyToAllBags: boolean) {
+    setError(null);
+    setNotice(null);
+    setSavingGlobal(true);
+    try {
+      const res = await fetch("/api/master", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          defaultPublicViewMode: globalMode,
+          defaultPublicImageId: globalImageId || null,
+          defaultPublicRedirectUrl: globalRedirectUrl,
+          applyToAllBags,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Failed to save global default.");
+        return;
+      }
+      setNotice(
+        applyToAllBags
+          ? `Applied "${MODE_LABELS[globalMode] ?? globalMode}" to ALL ${bags.length} bag(s) and saved as global default.`
+          : `Saved global default (${MODE_LABELS[globalMode] ?? globalMode}) for all inherited & new bags.`
+      );
+      await reloadData();
+    } finally {
+      setSavingGlobal(false);
+    }
+  }
+
+  async function handleBulkModeApply(nextMode: string) {
+    if (selectedBagIds.size === 0) return;
+    setError(null);
+    setNotice(null);
+    const res = await fetch("/api/barcodes", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "bulkUpdatePublicView",
+        bagIds: Array.from(selectedBagIds),
+        publicViewMode: nextMode,
+        publicImageId: nextMode === "inherit" ? null : globalImageId,
+      }),
+    });
+    const data = (await res.json()) as {
+      updatedCount?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      setError(data.error || "Bulk update failed.");
+      return;
+    }
+    setSelectedBagIds(new Set());
     setNotice(
-      `Global Public QR default saved (${MODE_LABELS[globalMode] ?? globalMode}).`
+      `Updated ${data.updatedCount} selected bag(s) to "${MODE_LABELS[nextMode] ?? nextMode}".`
     );
     await reloadData();
+  }
+
+  async function openBagEditor(row: RecentBagRow) {
+    setError(null);
+    setEditingBagRow(row);
+    setBagDetail(null);
+    setLoadingDetail(true);
+
+    setOutMode(row.publicViewMode);
+    setOutImageId(row.publicImageId);
+    setOutRedirectUrl(row.publicRedirectUrl || "");
+    setOutActive(row.isActive);
+
+    try {
+      const res = await fetch(
+        `/api/barcodes?q=${encodeURIComponent(row.barcodeNo)}`
+      );
+      const data = (await res.json()) as { bag?: FullBagDetail | null };
+      if (data.bag) {
+        const b = data.bag;
+        setBagDetail(b);
+        setOutMode(b.rawPublicViewMode);
+        setOutImageId(b.publicImage?.id ?? row.publicImageId);
+        setOutRedirectUrl(b.publicRedirectUrl || "");
+        setOutActive(b.isActive);
+
+        setInQty(b.qty.toFixed(3));
+        setInSize(b.size);
+        setInKiln(b.kiln);
+        setInScreen(b.screen);
+        setInSilo(b.silo);
+        setInShift(b.shift);
+        setInLocation(b.location);
+        setInPackedDate(b.packedDate);
+        setInPackedBy(b.packedBy);
+        setInRemarks(b.remarks);
+        setInQuality(b.quality);
+        setInPurity(b.qcPurity != null ? String(b.qcPurity) : "");
+        setInQcBy(b.qcBy);
+        setInQcDate(b.qcDate);
+        setInQcRemarks(b.qcRemarks);
+      }
+    } finally {
+      setLoadingDetail(false);
+    }
+  }
+
+  async function saveDrawerOutside() {
+    if (!editingBagRow) return;
+    setError(null);
+    setNotice(null);
+    setSavingOutside(true);
+    try {
+      const res = await fetch("/api/barcodes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "updateBagPublicView",
+          bagId: editingBagRow.id,
+          publicViewMode: outMode,
+          publicImageId: outImageId,
+          publicRedirectUrl: outRedirectUrl,
+          isActive: outActive,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setError(data.error || "Failed to update outside QR settings.");
+        return;
+      }
+      setNotice(`Saved Outside QR view for bag ${editingBagRow.barcodeNo}.`);
+      await reloadData();
+    } finally {
+      setSavingOutside(false);
+    }
+  }
+
+  async function saveDrawerInside(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingBagRow) return;
+    setError(null);
+    setNotice(null);
+    setSavingInside(true);
+    try {
+      const res = await fetch("/api/barcodes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "updateBagInternal",
+          bagId: editingBagRow.id,
+          qty: Number(inQty),
+          size: inSize,
+          kiln: inKiln,
+          screen: inScreen,
+          silo: inSilo,
+          shift: inShift,
+          location: inLocation,
+          packedDate: inPackedDate,
+          packedBy: inPackedBy,
+          remarks: inRemarks,
+          quality: inQuality,
+          qcPurity: inPurity === "" ? null : Number(inPurity),
+          qcBy: inQcBy,
+          qcDate: inQcDate,
+          qcRemarks: inQcRemarks,
+        }),
+      });
+      const data = (await res.json()) as {
+        bag?: FullBagDetail;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "Failed to save inside bag details.");
+        return;
+      }
+      if (data.bag) setBagDetail(data.bag);
+      setNotice(`Saved Inside factory details for bag ${editingBagRow.barcodeNo}.`);
+      await reloadData();
+    } finally {
+      setSavingInside(false);
+    }
   }
 
   async function handleGenerate() {
@@ -258,61 +742,6 @@ export function BarcodesClient({
       `Created ${data.created.length} dual Barcode + QR stickers (${data.created[0].barcodeNo} – ${data.created[data.created.length - 1].barcodeNo}).`
     );
     await reloadData();
-  }
-
-  async function handleBulkApply() {
-    if (selectedBagIds.size === 0) return;
-    setError(null);
-    setNotice(null);
-    const res = await fetch("/api/barcodes", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "bulkUpdatePublicView",
-        bagIds: Array.from(selectedBagIds),
-        publicViewMode: bulkMode,
-        publicImageId: bulkImageId || null,
-      }),
-    });
-    const data = (await res.json()) as {
-      updatedCount?: number;
-      error?: string;
-    };
-    if (!res.ok) {
-      setError(data.error || "Bulk update failed.");
-      return;
-    }
-    setSelectedBagIds(new Set());
-    setNotice(
-      `Updated ${data.updatedCount} bag(s) to "${MODE_LABELS[bulkMode] ?? bulkMode}".`
-    );
-    await reloadData();
-  }
-
-  async function updateBagPublicView(
-    bagId: string,
-    patch: {
-      publicViewMode?: string;
-      publicImageId?: string | null;
-      isActive?: boolean;
-    }
-  ) {
-    const res = await fetch("/api/barcodes", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "updateBagPublicView",
-        bagId,
-        ...patch,
-      }),
-    });
-    if (res.ok) {
-      await reloadData();
-      if (studioBag && studioBag.id === bagId) {
-        setStudioBag((prev) => (prev ? { ...prev, ...patch } : null));
-      }
-      setNotice("Bag QR setting updated.");
-    }
   }
 
   async function handleException(action: "markException" | "restoreUnused") {
@@ -355,62 +784,65 @@ export function BarcodesClient({
   }
 
   const originParam = origin ? `&origin=${encodeURIComponent(origin)}` : "";
+  const filteredBags = bags.filter((b) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [b.barcodeNo, b.size, b.lot, b.quality, b.dispatchStatus]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
   const allChecked =
-    bags.length > 0 && selectedBagIds.size === bags.length;
+    filteredBags.length > 0 &&
+    filteredBags.every((b) => selectedBagIds.has(b.id));
+
+  const effectivePreviewMode = outMode === "inherit" ? globalMode : outMode;
+  const effectivePreviewImageId = outImageId ?? globalImageId;
+  const effectivePreviewImage = publicImages.find(
+    (im) => im.id === effectivePreviewImageId
+  );
+  const isLocked = Boolean(bagDetail?.dispatchInfo);
 
   return (
     <div className="space-y-6">
-      {/* Always-visible Action Header */}
       <div className="print:hidden">
         <PageHeader
           eyebrow="QR & Barcode Studio"
-          title="Create Codes, Manage Images & Public Views"
-          description="Create dual QR + Code 128 stickers, upload showcase images, or change what outsiders see — all from one place."
+          title="Public QR Screens, Photos & Bag Editor"
+          description="Control what outsiders see on phone scans, edit internal bag details side-by-side, or print dual stickers."
           actions={
-            <>
-              <label className={`${ui.btnSecondary} cursor-pointer`}>
-                <ImagePlus className="h-3.5 w-3.5 text-teal-700" />
-                <span>Upload Public Image</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={uploadPublicImage}
-                  className="hidden"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setCreateDrawerOpen(true)}
-                className={ui.btnTeal}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Create QR &amp; Barcodes
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setCreateDrawerOpen(true)}
+              className={ui.btnTeal}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Create QR &amp; Barcodes
+            </button>
           }
         />
       </div>
 
-      {/* KPI Strip + Tab Switcher */}
+      {/* Compact KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
         <KpiCard
-          label="Total Pre-Generated"
+          label="Total Created Stickers"
           value={counts.total}
           tone="zinc"
           icon={<Layers className="h-4 w-4" />}
         />
         <KpiCard
-          label="Ready Unused Stickers"
+          label="Unused Stickers Ready"
           value={counts.unused}
-          sublabel="Click to print unused sheet"
+          sublabel="Click to print stickers"
           tone="emerald"
           icon={<CheckCircle2 className="h-4 w-4" />}
           onClick={() => setTab("stickers")}
         />
         <KpiCard
-          label="Active Bag Stickers"
+          label="Packed Bags Active"
           value={counts.used}
-          sublabel="Click to edit public QR view"
+          sublabel="Click to edit Outside & Inside"
           tone="teal"
           icon={<Barcode className="h-4 w-4" />}
           onClick={() => setTab("qr_control")}
@@ -418,26 +850,30 @@ export function BarcodesClient({
         <KpiCard
           label="Damaged / Cancelled"
           value={counts.damaged + counts.cancelled}
+          sublabel="View exceptions & lookup"
           tone="rose"
           icon={<AlertOctagon className="h-4 w-4" />}
-          onClick={() => setTab("exceptions")}
+          onClick={() => {
+            setTab("stickers");
+            setShowTools(true);
+          }}
         />
       </div>
 
+      {/* Clean 2-Tab Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
           {(
             [
-              ["qr_control", `Bags & Public View (${bags.length})`],
-              ["stickers", `Printable Stickers (${counts.unused} ready)`],
-              ["exceptions", "Exceptions & Lookup"],
+              ["qr_control", `Public QR & Bags (${bags.length})`],
+              ["stickers", `Create & Print Stickers (${counts.unused} ready)`],
             ] as const
           ).map(([k, lbl]) => (
             <button
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
                 tab === k
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -467,132 +903,121 @@ export function BarcodesClient({
 
       {tab === "qr_control" && (
         <div className="space-y-5 print:hidden">
-          {/* Direct Global Public QR Control Bar */}
+          {/* Simple Visual Global Default Card */}
           <SurfaceCard
             title="Global Public QR Default"
-            subtitle="Applies to all bags set to 'Use Global Default' when outsiders scan with a normal phone camera"
+            subtitle="Pick what outsiders see when scanning a bag QR code with a normal phone camera"
           >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className={ui.label}>Default Public View Mode</label>
-                <select
-                  value={globalMode}
-                  onChange={(e) => setGlobalMode(e.target.value)}
-                  className={ui.select}
-                >
-                  <option value="customer_card">
-                    Customer Card Only (Verified Info)
-                  </option>
-                  <option value="image_only">
-                    Public Image Only (Stealth — No Data)
-                  </option>
-                  <option value="image_and_card">
-                    Public Image + Customer Card
-                  </option>
-                  <option value="redirect">External Website Redirect</option>
-                </select>
-              </div>
-              <div>
-                <label className={ui.label}>Default Showcase Image</label>
-                <select
-                  value={globalImageId}
-                  onChange={(e) => setGlobalImageId(e.target.value)}
-                  className={ui.select}
-                >
-                  {publicImages.map((img) => (
-                    <option key={img.id} value={img.id}>
-                      {img.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className={ui.label}>Redirect URL (if Redirect mode)</label>
-                <input
-                  type="url"
-                  value={globalRedirectUrl}
-                  onChange={(e) => setGlobalRedirectUrl(e.target.value)}
-                  placeholder="https://your-site.com"
-                  className={ui.input}
-                />
-              </div>
-              <div className="flex items-end">
+            <div className="space-y-4">
+              <ModeChoiceGrid
+                mode={globalMode}
+                redirectUrl={globalRedirectUrl}
+                onSelectMode={setGlobalMode}
+                onChangeRedirectUrl={setGlobalRedirectUrl}
+              />
+
+              <ImageGalleryPicker
+                images={publicImages}
+                selectedId={globalImageId}
+                uploading={uploadingImage}
+                onSelect={(id) => setGlobalImageId(id)}
+                onUpload={uploadPublicImage}
+                onDelete={deletePublicImage}
+              />
+
+              <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3">
                 <button
                   type="button"
-                  onClick={saveGlobalDefaults}
-                  className={`${ui.btnPrimary} w-full`}
+                  disabled={savingGlobal}
+                  onClick={() => void saveGlobalDefaults(true)}
+                  className={ui.btnTeal}
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Save Global Default
+                  {savingGlobal
+                    ? "Applying..."
+                    : "Save & Apply to All Bags Now"}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingGlobal}
+                  onClick={() => void saveGlobalDefaults(false)}
+                  className={ui.btnSecondary}
+                >
+                  Save Default for New / Inherited Bags Only
                 </button>
               </div>
             </div>
           </SurfaceCard>
 
-          {/* Bulk Apply Bar */}
-          {selectedBagIds.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-300 bg-teal-50/70 px-4 py-3">
-              <div className="text-xs font-semibold text-teal-950">
-                {selectedBagIds.size} bag(s) selected — change all at once:
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={bulkMode}
-                  onChange={(e) => setBulkMode(e.target.value)}
-                  className="rounded-xl border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-medium"
-                >
-                  <option value="inherit">Use Global Default</option>
-                  <option value="customer_card">Customer Card Only</option>
-                  <option value="image_only">Public Image Only (Stealth)</option>
-                  <option value="image_and_card">Image + Customer Card</option>
-                  <option value="redirect">Website Redirect</option>
-                </select>
-                <select
-                  value={bulkImageId}
-                  onChange={(e) => setBulkImageId(e.target.value)}
-                  className="rounded-xl border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-medium"
-                >
-                  <option value="">Default Showcase</option>
-                  {publicImages.map((img) => (
-                    <option key={img.id} value={img.id}>
-                      {img.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={handleBulkApply}
-                  className={ui.btnTeal}
-                >
-                  Apply to Selected ({selectedBagIds.size})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBagIds(new Set())}
-                  className={ui.btnSecondary}
-                >
-                  Clear
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Bags Table */}
+          {/* Clean Bag List Table */}
           <SurfaceCard
-            title="Bag-Level QR & Image Control"
-            subtitle="Tick checkboxes to update multiple bags together, or click Studio on any row to preview outsider vs. staff screens"
+            title={`All Bags (${filteredBags.length})`}
+            subtitle="Click Edit Outside & Inside on any bag to change either the customer QR view or factory/lab fields"
+            action={
+              <div className="relative w-64">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
+                <input
+                  type="text"
+                  placeholder="Search bag #, size, lot..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className={`${ui.input} pl-8`}
+                />
+              </div>
+            }
           >
-            <div className={ui.tableWrap}>
-              <table className="w-full min-w-[960px] text-left">
-                <thead className={ui.thead}>
-                  <tr>
+            {selectedBagIds.size > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-teal-950">
+                  {selectedBagIds.size} bag(s) selected — change Outside QR for
+                  all:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkModeApply("inherit")}
+                    className={ui.btnSecondary}
+                  >
+                    Follow Global Default
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkModeApply("image_only")}
+                    className={ui.btnSecondary}
+                  >
+                    Image Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkModeApply("customer_card")}
+                    className={ui.btnSecondary}
+                  >
+                    Product Pass
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkModeApply("image_and_card")}
+                    className={ui.btnTeal}
+                  >
+                    Image + Pass
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-zinc-200">
                     <th className={ui.th}>
                       <input
                         type="checkbox"
                         checked={allChecked}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedBagIds(new Set(bags.map((b) => b.id)));
+                            setSelectedBagIds(
+                              new Set(filteredBags.map((b) => b.id))
+                            );
                           } else {
                             setSelectedBagIds(new Set());
                           }
@@ -600,135 +1025,160 @@ export function BarcodesClient({
                         className="h-4 w-4 accent-teal-700"
                       />
                     </th>
-                    <th className={ui.th}>Barcode</th>
-                    <th className={ui.th}>Spec / Lot</th>
-                    <th className={ui.th}>Public QR Behavior</th>
-                    <th className={ui.th}>Public Image</th>
-                    <th className={ui.th}>Active</th>
-                    <th className={ui.th}>Preview &amp; Label</th>
+                    <th className={ui.th}>Bag &amp; Spec</th>
+                    <th className={ui.th}>Outside (QR Shows)</th>
+                    <th className={ui.th}>Inside (Lab &amp; Stock)</th>
+                    <th className={ui.th}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {bags.map((b) => (
-                    <tr key={b.id} className={ui.tr}>
-                      <td className={ui.td}>
-                        <input
-                          type="checkbox"
-                          checked={selectedBagIds.has(b.id)}
-                          onChange={(e) => {
-                            const next = new Set(selectedBagIds);
-                            if (e.target.checked) next.add(b.id);
-                            else next.delete(b.id);
-                            setSelectedBagIds(next);
-                          }}
-                          className="h-4 w-4 accent-teal-700"
-                        />
-                      </td>
-                      <td className={`${ui.td} font-mono font-bold text-zinc-950`}>
-                        {b.barcodeNo}
-                      </td>
-                      <td className={ui.td}>
-                        <div className="text-xs font-medium text-zinc-900">
-                          {b.size} • {b.qty.toFixed(3)} MT
-                        </div>
-                        <div className="font-mono text-[11px] text-zinc-400">
-                          {b.lot}
-                        </div>
-                      </td>
-                      <td className={ui.td}>
-                        <select
-                          value={b.publicViewMode}
-                          onChange={(e) =>
-                            void updateBagPublicView(b.id, {
-                              publicViewMode: e.target.value,
-                            })
-                          }
-                          className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800 outline-none focus:border-teal-600"
-                        >
-                          <option value="inherit">Use Global Default</option>
-                          <option value="customer_card">
-                            Customer Card Only
-                          </option>
-                          <option value="image_only">
-                            Public Image Only (Stealth)
-                          </option>
-                          <option value="image_and_card">
-                            Image + Customer Card
-                          </option>
-                          <option value="redirect">External Redirect</option>
-                        </select>
-                      </td>
-                      <td className={ui.td}>
-                        <select
-                          value={b.publicImageId ?? ""}
-                          onChange={(e) =>
-                            void updateBagPublicView(b.id, {
-                              publicImageId: e.target.value || null,
-                            })
-                          }
-                          className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-800 outline-none focus:border-teal-600"
-                        >
-                          <option value="">Default Showcase</option>
-                          {publicImages.map((img) => (
-                            <option key={img.id} value={img.id}>
-                              {img.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className={ui.td}>
-                        <input
-                          type="checkbox"
-                          checked={b.isActive}
-                          onChange={(e) =>
-                            void updateBagPublicView(b.id, {
-                              isActive: e.target.checked,
-                            })
-                          }
-                          className="h-4 w-4 accent-teal-700"
-                        />
-                      </td>
-                      <td className={ui.td}>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setStudioBag(b)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
-                          >
-                            <Eye className="h-3 w-3" />
-                            Studio
-                          </button>
-                          <a
-                            href={`/q/${b.qrToken}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            Test
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setLabelBag({
-                                barcodeNo: b.barcodeNo,
-                                qrToken: b.qrToken,
-                                manufacturingDate: b.packedDate,
-                                packedDate: b.packedDate,
-                                size: b.size,
-                                qty: b.qty,
-                                quality: b.quality,
-                                qualityApproved: b.qualityApproved,
-                              })
-                            }
-                            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
-                          >
-                            Label
-                          </button>
-                        </div>
+                  {filteredBags.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="py-10 text-center text-xs text-zinc-400"
+                      >
+                        No bags packed yet. Create stickers and log a packing
+                        batch to manage them here.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredBags.map((b) => {
+                      const effectiveMode =
+                        b.publicViewMode === "inherit"
+                          ? globalMode
+                          : b.publicViewMode;
+                      const effectiveImg = publicImages.find(
+                        (im) => im.id === (b.publicImageId ?? globalImageId)
+                      );
+                      return (
+                        <tr key={b.id} className={ui.tr}>
+                          <td className={ui.td}>
+                            <input
+                              type="checkbox"
+                              checked={selectedBagIds.has(b.id)}
+                              onChange={(e) => {
+                                const next = new Set(selectedBagIds);
+                                if (e.target.checked) next.add(b.id);
+                                else next.delete(b.id);
+                                setSelectedBagIds(next);
+                              }}
+                              className="h-4 w-4 accent-teal-700"
+                            />
+                          </td>
+                          <td className={ui.td}>
+                            <div className="font-mono text-sm font-bold text-zinc-950">
+                              {b.barcodeNo}
+                            </div>
+                            <div className="text-[11px] text-zinc-500">
+                              {b.size} • {b.qty.toFixed(3)} MT •{" "}
+                              {fmtDateGB(b.packedDate)}
+                            </div>
+                          </td>
+                          <td className={ui.td}>
+                            {!b.isActive ? (
+                              <StatusBadge tone="rose">QR Paused</StatusBadge>
+                            ) : (
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <StatusBadge
+                                    tone={
+                                      b.publicViewMode === "inherit"
+                                        ? "zinc"
+                                        : "teal"
+                                    }
+                                  >
+                                    {b.publicViewMode === "inherit"
+                                      ? `Default (${MODE_LABELS[effectiveMode] ?? effectiveMode})`
+                                      : `Custom: ${MODE_LABELS[effectiveMode] ?? effectiveMode}`}
+                                  </StatusBadge>
+                                </div>
+                                {(effectiveMode === "image_only" ||
+                                  effectiveMode === "image_and_card") &&
+                                  effectiveImg && (
+                                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                                      <img
+                                        src={`/api/images/${encodeURIComponent(effectiveImg.id)}/file`}
+                                        alt=""
+                                        className="h-5 w-5 rounded border border-zinc-200 object-cover"
+                                      />
+                                      <span className="max-w-[140px] truncate">
+                                        {effectiveImg.label}
+                                      </span>
+                                    </div>
+                                  )}
+                              </div>
+                            )}
+                          </td>
+                          <td className={ui.td}>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <StatusBadge
+                                tone={b.qualityApproved ? "emerald" : "amber"}
+                              >
+                                {b.qualityApproved
+                                  ? `${b.quality}${b.qcPurity != null ? ` • ${b.qcPurity}%` : ""}`
+                                  : "Pending QC"}
+                              </StatusBadge>
+                              <StatusBadge
+                                tone={
+                                  b.dispatchStatus === "DISPATCHED"
+                                    ? "zinc"
+                                    : b.dispatchStatus === "PENDING DISPATCH QC"
+                                      ? "amber"
+                                      : "teal"
+                                }
+                              >
+                                {b.dispatchStatus}
+                              </StatusBadge>
+                            </div>
+                            <div className="mt-1 font-mono text-[10px] text-zinc-400">
+                              {b.lot}
+                            </div>
+                          </td>
+                          <td className={ui.td}>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void openBagEditor(b)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit Outside &amp; Inside
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLabelBag({
+                                    barcodeNo: b.barcodeNo,
+                                    qrToken: b.qrToken,
+                                    manufacturingDate: b.packedDate,
+                                    packedDate: b.packedDate,
+                                    size: b.size,
+                                    qty: b.qty,
+                                    quality: b.quality,
+                                    qualityApproved: b.qualityApproved,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-50"
+                              >
+                                <Printer className="h-3 w-3" />
+                                Print
+                              </button>
+                              <a
+                                href={`/q/${b.qrToken}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                Test
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -737,188 +1187,219 @@ export function BarcodesClient({
       )}
 
       {tab === "stickers" && (
-        <SurfaceCard
-          title="Printable Pre-Generated Sticker Sheet"
-          subtitle="Unused Code 128 + QR pairs ready for bag labels and automated packing binding"
-          action={
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <button
-                type="button"
-                onClick={() => setCreateDrawerOpen(true)}
-                className={ui.btnTeal}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Generate More
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className={ui.btnSecondary}
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print Unused Sheet
-              </button>
-              <Link href="/packing" className={ui.btnPrimary}>
-                Pack Bags Now
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          }
-        >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {unused.slice(0, 40).map((t) => (
-              <div
-                key={t.id}
-                className="grid break-inside-avoid grid-cols-[1.4fr_0.8fr] items-center gap-2 rounded-2xl border border-zinc-300 bg-white p-3 text-center"
-              >
-                <div>
-                  <img
-                    src={`/api/barcodes/code?type=barcode&barcodeNo=${encodeURIComponent(t.barcodeNo)}&format=svg`}
-                    alt={t.barcodeNo}
-                    className="mx-auto max-h-12 w-full object-contain"
-                  />
-                  <div className="mt-1 font-mono text-base font-black tracking-widest text-zinc-950">
-                    {t.barcodeNo}
-                  </div>
-                  <div className="text-[10px] font-semibold text-zinc-400">
-                    PRE-PRINTED • READY
-                  </div>
-                </div>
-                <div>
-                  <img
-                    src={`/api/barcodes/code?type=qr&barcodeNo=${encodeURIComponent(t.barcodeNo)}&format=png${originParam}`}
-                    alt={`QR ${t.barcodeNo}`}
-                    className="mx-auto h-20 w-20"
-                  />
-                  <div className="text-[9px] font-bold text-zinc-600">
-                    SCAN QR
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </SurfaceCard>
-      )}
-
-      {tab === "exceptions" && (
-        <div className="grid gap-6 lg:grid-cols-2 print:hidden">
+        <div className="space-y-5">
           <SurfaceCard
-            title="Sticker Exceptions"
-            subtitle="Retire damaged/lost labels or restore unused pool codes"
-          >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <input
-                type="text"
-                placeholder="Barcode (e.g. 00012)"
-                value={exNo}
-                onChange={(e) => setExNo(e.target.value)}
-                className={ui.input}
-              />
-              <select
-                value={exStatus}
-                onChange={(e) =>
-                  setExStatus(
-                    e.target.value === "CANCELLED" ? "CANCELLED" : "DAMAGED"
-                  )
-                }
-                className={ui.select}
-              >
-                <option value="DAMAGED">DAMAGED</option>
-                <option value="CANCELLED">CANCELLED</option>
-              </select>
-              <input
-                type="text"
-                placeholder="Reason / notes"
-                value={exRemarks}
-                onChange={(e) => setExRemarks(e.target.value)}
-                className={ui.input}
-              />
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => handleException("markException")}
-                className={ui.btnDanger}
-              >
-                Mark Exception
-              </button>
-              <button
-                type="button"
-                onClick={() => handleException("restoreUnused")}
-                className={ui.btnSecondary}
-              >
-                Restore to Unused
-              </button>
-            </div>
-            {exceptions.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {exceptions.slice(0, 12).map((e) => (
-                  <StatusBadge key={e.id} tone="rose">
-                    {e.barcodeNo} ({e.status})
-                  </StatusBadge>
-                ))}
+            title="Printable Pre-Generated Sticker Sheet"
+            subtitle="Unused Code 128 + QR pairs ready for bag labels and automated packing binding"
+            action={
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setCreateDrawerOpen(true)}
+                  className={ui.btnTeal}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Generate More
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className={ui.btnSecondary}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print Unused Sheet
+                </button>
+                <Link href="/packing" className={ui.btnPrimary}>
+                  Pack Bags Now
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            )}
+            }
+          >
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {unused.slice(0, 40).map((t) => (
+                <div
+                  key={t.id}
+                  className="grid break-inside-avoid grid-cols-[1.4fr_0.8fr] items-center gap-2 rounded-2xl border border-zinc-300 bg-white p-3 text-center"
+                >
+                  <div>
+                    <img
+                      src={`/api/barcodes/code?type=barcode&barcodeNo=${encodeURIComponent(t.barcodeNo)}&format=svg`}
+                      alt={t.barcodeNo}
+                      className="mx-auto max-h-12 w-full object-contain"
+                    />
+                    <div className="mt-1 font-mono text-base font-black tracking-widest text-zinc-950">
+                      {t.barcodeNo}
+                    </div>
+                    <div className="text-[10px] font-semibold text-zinc-400">
+                      PRE-PRINTED • READY
+                    </div>
+                  </div>
+                  <div>
+                    <img
+                      src={`/api/barcodes/code?type=qr&barcodeNo=${encodeURIComponent(t.barcodeNo)}&format=png${originParam}`}
+                      alt={`QR ${t.barcodeNo}`}
+                      className="mx-auto h-20 w-20"
+                    />
+                    <div className="text-[9px] font-bold text-zinc-600">
+                      SCAN QR
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </SurfaceCard>
 
-          <SurfaceCard
-            title="Quick Sticker Status Lookup"
-            subtitle="Check sticker state or jump straight to printable bag label"
-          >
-            <form onSubmit={handleLookup} className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Enter barcode number (e.g. 00001)"
-                value={lookupInput}
-                onChange={(e) => setLookupInput(e.target.value)}
-                className={`${ui.input} font-mono`}
+          {/* Compact Collapsible Sticker Exceptions & Lookup */}
+          <div className="rounded-2xl border border-zinc-200 bg-white print:hidden">
+            <button
+              type="button"
+              onClick={() => setShowTools((v) => !v)}
+              className="flex w-full items-center justify-between px-5 py-3.5 text-left"
+            >
+              <div>
+                <div className="text-xs font-semibold text-zinc-900">
+                  More Sticker Tools (Damaged / Cancelled Exceptions &amp; Lookup)
+                </div>
+                <div className="text-[11px] text-zinc-500">
+                  Retire damaged labels, restore codes, or check any sticker status
+                </div>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-zinc-500 transition ${
+                  showTools ? "rotate-180" : ""
+                }`}
               />
-              <button type="submit" className={ui.btnPrimary}>
-                <Search className="h-3.5 w-3.5" />
-                Lookup
-              </button>
-            </form>
-            {lookupResult && (
-              <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs">
-                {lookupResult.bag ? (
-                  <div className="space-y-2">
-                    <div className="font-mono text-sm font-bold text-zinc-950">
-                      Bag {lookupResult.bag.barcodeNo} •{" "}
-                      {lookupResult.bag.allocationStatus}
-                    </div>
-                    <div className="text-zinc-600">
-                      Lot: {lookupResult.bag.lot} • {lookupResult.bag.size} •{" "}
-                      {lookupResult.bag.qty.toFixed(3)} MT •{" "}
-                      {fmtDateGB(lookupResult.bag.packedDate)}
-                    </div>
+            </button>
+
+            {showTools && (
+              <div className="grid gap-6 border-t border-zinc-100 p-5 lg:grid-cols-2">
+                <div>
+                  <h4 className="text-xs font-semibold text-zinc-900">
+                    Sticker Exceptions
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Retire damaged/lost labels or restore unused pool codes
+                  </p>
+                  <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                    <input
+                      type="text"
+                      placeholder="Barcode (e.g. 00012)"
+                      value={exNo}
+                      onChange={(e) => setExNo(e.target.value)}
+                      className={ui.input}
+                    />
+                    <select
+                      value={exStatus}
+                      onChange={(e) =>
+                        setExStatus(
+                          e.target.value === "CANCELLED" ? "CANCELLED" : "DAMAGED"
+                        )
+                      }
+                      className={ui.select}
+                    >
+                      <option value="DAMAGED">DAMAGED</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Reason / notes"
+                      value={exRemarks}
+                      onChange={(e) => setExRemarks(e.target.value)}
+                      className={ui.input}
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setLabelBag(lookupResult.bag)}
-                      className={ui.btnTeal}
+                      onClick={() => void handleException("markException")}
+                      className={ui.btnDanger}
                     >
-                      <QrCode className="h-3.5 w-3.5" />
-                      Open Bag Label
+                      Mark Exception
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleException("restoreUnused")}
+                      className={ui.btnSecondary}
+                    >
+                      Restore to Unused
                     </button>
                   </div>
-                ) : lookupResult.token ? (
-                  <div className="font-medium text-zinc-700">
-                    Sticker{" "}
-                    <strong className="font-mono">
-                      {lookupResult.token.barcodeNo}
-                    </strong>
-                    :{" "}
-                    <StatusBadge tone="zinc">
-                      {lookupResult.token.status}
-                    </StatusBadge>
-                  </div>
-                ) : (
-                  <div className="font-medium text-rose-700">
-                    Barcode not found in pool.
-                  </div>
-                )}
+                  {exceptions.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {exceptions.slice(0, 12).map((ex) => (
+                        <StatusBadge key={ex.id} tone="rose">
+                          {ex.barcodeNo} ({ex.status})
+                        </StatusBadge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h4 className="text-xs font-semibold text-zinc-900">
+                    Quick Sticker Lookup
+                  </h4>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">
+                    Check sticker status or open bag label
+                  </p>
+                  <form onSubmit={handleLookup} className="mt-3 flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Enter barcode number (e.g. 00001)"
+                      value={lookupInput}
+                      onChange={(e) => setLookupInput(e.target.value)}
+                      className={`${ui.input} font-mono`}
+                    />
+                    <button type="submit" className={ui.btnPrimary}>
+                      <Search className="h-3.5 w-3.5" />
+                      Lookup
+                    </button>
+                  </form>
+                  {lookupResult && (
+                    <div className="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs">
+                      {lookupResult.bag ? (
+                        <div className="space-y-2">
+                          <div className="font-mono font-bold text-zinc-950">
+                            Bag {lookupResult.bag.barcodeNo} •{" "}
+                            {lookupResult.bag.allocationStatus}
+                          </div>
+                          <div className="text-zinc-600">
+                            Lot: {lookupResult.bag.lot} •{" "}
+                            {lookupResult.bag.size} •{" "}
+                            {lookupResult.bag.qty.toFixed(3)} MT
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setLabelBag(lookupResult.bag)}
+                            className={ui.btnTeal}
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            Open Bag Label
+                          </button>
+                        </div>
+                      ) : lookupResult.token ? (
+                        <div>
+                          Sticker{" "}
+                          <strong className="font-mono">
+                            {lookupResult.token.barcodeNo}
+                          </strong>
+                          :{" "}
+                          <StatusBadge tone="zinc">
+                            {lookupResult.token.status}
+                          </StatusBadge>
+                        </div>
+                      ) : (
+                        <div className="text-rose-700">
+                          Barcode not found in pool.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
-          </SurfaceCard>
+          </div>
         </div>
       )}
 
@@ -956,17 +1437,16 @@ export function BarcodesClient({
 
           <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600">
             <strong className="text-zinc-900">How this works:</strong> Each
-            sticker gets a sequential barcode (e.g. next in sequence after{" "}
+            sticker gets a sequential barcode (next after{" "}
             <code className="font-mono">
-              {unused[0]?.barcodeNo || "current pool"}
+              {unused[0]?.barcodeNo || "current sequence"}
             </code>
-            ) and a dynamic QR code whose public screen you can switch anytime
-            without reprinting the sticker.
+            ) and a dynamic QR link whose outside screen you can edit anytime.
           </div>
 
           <button
             type="button"
-            onClick={handleGenerate}
+            onClick={() => void handleGenerate()}
             className={`${ui.btnTeal} w-full py-2.5`}
           >
             <Plus className="h-4 w-4" />
@@ -975,171 +1455,425 @@ export function BarcodesClient({
         </div>
       </SlideDrawer>
 
-      {/* Bag QR Studio Side-by-Side Drawer */}
+      {/* Unified Outside + Inside Bag Studio Drawer */}
       <SlideDrawer
-        open={Boolean(studioBag)}
-        onClose={() => setStudioBag(null)}
+        open={Boolean(editingBagRow)}
+        onClose={() => {
+          setEditingBagRow(null);
+          setBagDetail(null);
+        }}
         title={
-          studioBag
-            ? `Bag ${studioBag.barcodeNo} — QR View Studio`
-            : "Bag QR Studio"
+          editingBagRow
+            ? `Bag ${editingBagRow.barcodeNo} — Edit Outside & Inside`
+            : "Bag Editor"
         }
-        subtitle="Edit what external scanners see vs. internal team traceability"
+        subtitle="Left: what outsiders see on phone QR scan • Right: internal factory & lab details"
+        widthClass="max-w-4xl"
       >
-        {studioBag && (
-          <div className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className={ui.label}>Outsider QR Behavior</label>
-                <select
-                  value={studioBag.publicViewMode}
-                  onChange={(e) =>
-                    void updateBagPublicView(studioBag.id, {
-                      publicViewMode: e.target.value,
-                    })
-                  }
-                  className={ui.select}
-                >
-                  <option value="inherit">Use Global Default</option>
-                  <option value="customer_card">Customer Card Only</option>
-                  <option value="image_only">Public Image Only (Stealth)</option>
-                  <option value="image_and_card">Image + Customer Card</option>
-                  <option value="redirect">External Website Redirect</option>
-                </select>
+        {editingBagRow && (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* LEFT COLUMN: OUTSIDE */}
+            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4">
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                    Outside (Public QR Screen)
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    Shown to customers &amp; outsiders without login
+                  </div>
+                </div>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
+                  <input
+                    type="checkbox"
+                    checked={outActive}
+                    onChange={(e) => setOutActive(e.target.checked)}
+                    className="h-4 w-4 accent-teal-700"
+                  />
+                  QR On
+                </label>
               </div>
-              <div>
-                <label className={ui.label}>Public Showcase Image</label>
-                <select
-                  value={studioBag.publicImageId ?? ""}
-                  onChange={(e) =>
-                    void updateBagPublicView(studioBag.id, {
-                      publicImageId: e.target.value || null,
-                    })
-                  }
-                  className={ui.select}
+
+              <div className="flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setOutMode("inherit")}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    outMode === "inherit"
+                      ? "bg-zinc-900 text-white"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
                 >
-                  <option value="">Default Showcase</option>
-                  {publicImages.map((img) => (
-                    <option key={img.id} value={img.id}>
-                      {img.label}
-                    </option>
-                  ))}
-                </select>
+                  Follow Global Default
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (outMode === "inherit") setOutMode(globalMode);
+                  }}
+                  className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    outMode !== "inherit"
+                      ? "bg-teal-700 text-white"
+                      : "text-zinc-600 hover:text-zinc-950"
+                  }`}
+                >
+                  Custom for This Bag
+                </button>
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5">
-              <label className="flex items-center gap-2 text-xs font-medium text-zinc-800">
-                <input
-                  type="checkbox"
-                  checked={studioBag.isActive}
-                  onChange={(e) =>
-                    void updateBagPublicView(studioBag.id, {
-                      isActive: e.target.checked,
-                    })
-                  }
-                  className="h-4 w-4 accent-teal-700"
+              {outMode !== "inherit" && (
+                <ModeChoiceGrid
+                  mode={outMode}
+                  redirectUrl={outRedirectUrl}
+                  onSelectMode={setOutMode}
+                  onChangeRedirectUrl={setOutRedirectUrl}
                 />
-                QR Link Active
-              </label>
-              <label className={`${ui.btnSecondary} cursor-pointer`}>
-                <ImagePlus className="h-3.5 w-3.5 text-teal-700" />
-                <span>Upload New Image</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={uploadPublicImage}
-                  className="hidden"
-                />
-              </label>
-            </div>
+              )}
 
-            {/* Side-by-Side Comparison */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-zinc-200 bg-white p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">
-                    Outsider Screen
+              <ImageGalleryPicker
+                images={publicImages}
+                selectedId={outImageId}
+                uploading={uploadingImage}
+                onSelect={(id) => setOutImageId(id)}
+                onUpload={uploadPublicImage}
+                onDelete={deletePublicImage}
+                allowUseDefaultOption
+              />
+
+              {/* Live Outside Preview */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <div className="mb-2 flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-zinc-700">
+                    Live Outsider Preview:{" "}
+                    <strong>
+                      {!outActive
+                        ? "QR Disabled"
+                        : (MODE_LABELS[effectivePreviewMode] ??
+                          effectivePreviewMode)}
+                    </strong>
                   </span>
                   <a
-                    href={`/q/${studioBag.qrToken}`}
+                    href={`/q/${editingBagRow.qrToken}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
                   >
-                    Open Live
+                    Open Live QR
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
-                  <div className="font-semibold text-zinc-950">
-                    Mode:{" "}
-                    {MODE_LABELS[
-                      studioBag.publicViewMode === "inherit"
-                        ? globalMode
-                        : studioBag.publicViewMode
-                    ] ?? studioBag.publicViewMode}
-                  </div>
-                  <div className="mt-1 text-[11px] text-zinc-500">
-                    {(studioBag.publicViewMode === "inherit"
-                      ? globalMode
-                      : studioBag.publicViewMode) === "image_only"
-                      ? "Shows strictly the assigned showcase image — zero bag info or login hints."
-                      : "Shows verified bag QC & product specs only — internal plant, batch & customer data remain hidden."}
-                  </div>
-                </div>
+                {outActive &&
+                  effectivePreviewImage &&
+                  (effectivePreviewMode === "image_only" ||
+                    effectivePreviewMode === "image_and_card") && (
+                    <div className="flex justify-center rounded-lg border border-zinc-200 bg-white p-2">
+                      <img
+                        src={`/api/images/${encodeURIComponent(effectivePreviewImage.id)}/file`}
+                        alt={effectivePreviewImage.label}
+                        className="max-h-36 w-auto rounded object-contain"
+                      />
+                    </div>
+                  )}
               </div>
 
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-950 p-4 text-white">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-400">
-                    Staff Traceability
-                  </span>
-                  <Link
-                    href={`/scanner?code=${encodeURIComponent(studioBag.barcodeNo)}`}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-300 hover:underline"
-                  >
-                    Open Trace
-                    <ScanLine className="h-3 w-3" />
-                  </Link>
-                </div>
-                <div className="space-y-1 text-xs text-zinc-300">
-                  <div>
-                    Barcode:{" "}
-                    <strong className="font-mono text-white">
-                      {studioBag.barcodeNo}
-                    </strong>
-                  </div>
-                  <div>Lot: {studioBag.lot}</div>
-                  <div>
-                    Size &amp; Weight: {studioBag.size} •{" "}
-                    {studioBag.qty.toFixed(3)} MT
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setLabelBag({
-                    barcodeNo: studioBag.barcodeNo,
-                    qrToken: studioBag.qrToken,
-                    manufacturingDate: studioBag.packedDate,
-                    packedDate: studioBag.packedDate,
-                    size: studioBag.size,
-                    qty: studioBag.qty,
-                    quality: studioBag.quality,
-                    qualityApproved: studioBag.qualityApproved,
-                  });
-                }}
-                className={ui.btnPrimary}
+                disabled={savingOutside}
+                onClick={() => void saveDrawerOutside()}
+                className={`${ui.btnTeal} w-full`}
               >
-                <Printer className="h-3.5 w-3.5" />
-                Open Label Studio / Print
+                <Save className="h-3.5 w-3.5" />
+                {savingOutside ? "Saving..." : "Save Outside QR View"}
               </button>
             </div>
+
+            {/* RIGHT COLUMN: INSIDE */}
+            <form
+              onSubmit={saveDrawerInside}
+              className="space-y-4 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 pb-2.5">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
+                    Inside (Factory &amp; Lab Details)
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    Shown only to signed-in staff on Scanner &amp; Stock
+                  </div>
+                </div>
+                <Link
+                  href={`/scanner?code=${encodeURIComponent(editingBagRow.barcodeNo)}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  Full Trace
+                  <ScanLine className="h-3 w-3" />
+                </Link>
+              </div>
+
+              {loadingDetail ? (
+                <div className="py-12 text-center text-xs text-zinc-500">
+                  Loading internal bag record...
+                </div>
+              ) : (
+                <>
+                  {isLocked && bagDetail?.dispatchInfo && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <div>
+                        Assigned to{" "}
+                        <strong>{bagDetail.dispatchInfo.vehicle}</strong> (
+                        {bagDetail.dispatchInfo.poNumber}). Weight, Size &amp;
+                        Quality Grade are locked to protect dispatch totals.
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className={ui.label}>Net Weight (MT)</label>
+                      <input
+                        type="number"
+                        step="0.001"
+                        min={0.6}
+                        max={1.4}
+                        disabled={isLocked}
+                        value={inQty}
+                        onChange={(e) => setInQty(e.target.value)}
+                        className={`${ui.input} font-mono`}
+                      />
+                    </div>
+                    <div>
+                      <label className={ui.label}>Size</label>
+                      <select
+                        disabled={isLocked}
+                        value={inSize}
+                        onChange={(e) => setInSize(e.target.value)}
+                        className={ui.select}
+                      >
+                        {masterOptions.sizes.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Kiln</label>
+                      <select
+                        disabled={isLocked}
+                        value={inKiln}
+                        onChange={(e) => setInKiln(e.target.value)}
+                        className={ui.select}
+                      >
+                        {masterOptions.kilns.map((k) => (
+                          <option key={k} value={k}>
+                            {k}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Screen</label>
+                      <select
+                        disabled={isLocked}
+                        value={inScreen}
+                        onChange={(e) => setInScreen(e.target.value)}
+                        className={ui.select}
+                      >
+                        {masterOptions.screens.map((sc) => (
+                          <option key={sc} value={sc}>
+                            {sc}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Silo</label>
+                      <select
+                        disabled={isLocked}
+                        value={inSilo}
+                        onChange={(e) => setInSilo(e.target.value)}
+                        className={ui.select}
+                      >
+                        {masterOptions.silos.map((sl) => (
+                          <option key={sl} value={sl}>
+                            {sl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Shift</label>
+                      <select
+                        disabled={isLocked}
+                        value={inShift}
+                        onChange={(e) => setInShift(e.target.value)}
+                        className={ui.select}
+                      >
+                        {!masterOptions.shifts.includes(inShift) && inShift && (
+                          <option value={inShift}>{inShift}</option>
+                        )}
+                        {masterOptions.shifts.map((sh) => (
+                          <option key={sh} value={sh}>
+                            {sh}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Storage Location</label>
+                      <select
+                        value={inLocation}
+                        onChange={(e) => setInLocation(e.target.value)}
+                        className={ui.select}
+                      >
+                        {masterOptions.locations.map((loc) => (
+                          <option key={loc} value={loc}>
+                            {loc}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Packed Date</label>
+                      <input
+                        type="date"
+                        disabled={isLocked}
+                        value={inPackedDate}
+                        onChange={(e) => setInPackedDate(e.target.value)}
+                        className={ui.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={ui.label}>Packed By</label>
+                      <input
+                        type="text"
+                        list="packer-options"
+                        value={inPackedBy}
+                        onChange={(e) => setInPackedBy(e.target.value)}
+                        className={ui.input}
+                      />
+                      <datalist id="packer-options">
+                        {masterOptions.packingTeam.map((n) => (
+                          <option key={n} value={n} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div>
+                      <label className={ui.label}>Packing Remarks</label>
+                      <input
+                        type="text"
+                        value={inRemarks}
+                        onChange={(e) => setInRemarks(e.target.value)}
+                        placeholder="Optional plant notes"
+                        className={ui.input}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="border-t border-zinc-200 pt-3">
+                    <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+                      Lab Quality Details
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label className={ui.label}>Quality Grade</label>
+                        <select
+                          disabled={isLocked}
+                          value={inQuality}
+                          onChange={(e) => setInQuality(e.target.value)}
+                          className={ui.select}
+                        >
+                          <option value="Pending QC">Pending QC</option>
+                          {masterOptions.qualities.map((q) => (
+                            <option key={q} value={q}>
+                              {q}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className={ui.label}>Tested CaO Purity (%)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min={0}
+                          max={100}
+                          disabled={isLocked || inQuality === "Pending QC"}
+                          value={inPurity}
+                          onChange={(e) => setInPurity(e.target.value)}
+                          placeholder="e.g. 94.2"
+                          className={`${ui.input} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label className={ui.label}>QC Controller</label>
+                        <input
+                          type="text"
+                          list="qc-options"
+                          value={inQcBy}
+                          onChange={(e) => setInQcBy(e.target.value)}
+                          className={ui.input}
+                        />
+                        <datalist id="qc-options">
+                          {masterOptions.qualityTeam.map((n) => (
+                            <option key={n} value={n} />
+                          ))}
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className={ui.label}>QC Date</label>
+                        <input
+                          type="date"
+                          value={inQcDate}
+                          onChange={(e) => setInQcDate(e.target.value)}
+                          className={ui.input}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={ui.label}>QC Remarks</label>
+                        <input
+                          type="text"
+                          value={inQcRemarks}
+                          onChange={(e) => setInQcRemarks(e.target.value)}
+                          className={ui.input}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingInside}
+                      className={`${ui.btnPrimary} flex-1`}
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      {savingInside ? "Saving..." : "Save Inside Changes"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLabelBag({
+                          barcodeNo: editingBagRow.barcodeNo,
+                          qrToken: editingBagRow.qrToken,
+                          manufacturingDate: editingBagRow.packedDate,
+                          packedDate: editingBagRow.packedDate,
+                          size: editingBagRow.size,
+                          qty: editingBagRow.qty,
+                          quality: editingBagRow.quality,
+                          qualityApproved: editingBagRow.qualityApproved,
+                        })
+                      }
+                      className={ui.btnSecondary}
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Print Label
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
           </div>
         )}
       </SlideDrawer>

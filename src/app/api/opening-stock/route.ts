@@ -284,7 +284,7 @@ export async function POST(request: NextRequest) {
           qcDate: directApproved ? c.qcDate?.trim() ?? "" : "",
           qcRemarks: directApproved ? "Opening stock migration" : "",
           publicViewMode: "inherit",
-          publicImageId: master.defaultPublicImageId,
+          publicImageId: null,
           createdById: user.id,
         },
       });
