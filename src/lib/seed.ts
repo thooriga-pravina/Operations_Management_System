@@ -97,43 +97,23 @@ function daysAheadIso(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-async function runSeed(): Promise<void> {
-  for (const asset of SAMPLE_ASSETS) {
-    await ensureBuiltInAsset(asset.storageKey, asset.svg);
-    await prisma.publicImage.upsert({
-      where: { storageKey: asset.storageKey },
-      update: {},
-      create: {
-        id: asset.id,
-        label: asset.label,
-        storageKey: asset.storageKey,
-        mimeType: "image/svg+xml",
-        isBuiltIn: true,
-      },
-    });
+async function maybeSeedOperationalStarter(
+  allowDemoData: boolean
+): Promise<void> {
+  if (!allowDemoData) return;
+  const [bagCount, adminUser] = await Promise.all([
+    prisma.bag.count(),
+    prisma.user.findFirst({
+      where: { role: "admin" },
+      select: { id: true },
+    }),
+  ]);
+  if (bagCount === 0 && adminUser) {
+    await seedOperationalStarter(adminUser.id);
   }
+}
 
-  await prisma.masterConfig.upsert({
-    where: { id: "default" },
-    update: {},
-    create: {
-      id: "default",
-      kilns: JSON.stringify(DEFAULT_MASTER_LISTS.kilns),
-      screens: JSON.stringify(DEFAULT_MASTER_LISTS.screens),
-      sizes: JSON.stringify(DEFAULT_MASTER_LISTS.sizes),
-      silos: JSON.stringify(DEFAULT_MASTER_LISTS.silos),
-      shifts: JSON.stringify(DEFAULT_MASTER_LISTS.shifts),
-      qualities: JSON.stringify(DEFAULT_MASTER_LISTS.qualities),
-      locations: JSON.stringify(DEFAULT_MASTER_LISTS.locations),
-      shelfLife: DEFAULT_MASTER_LISTS.shelfLife,
-      w1: DEFAULT_MASTER_LISTS.w1,
-      w2: DEFAULT_MASTER_LISTS.w2,
-      dead: DEFAULT_MASTER_LISTS.dead,
-      defaultPublicViewMode: "customer_card",
-      defaultPublicImageId: "sample-brand-showcase",
-    },
-  });
-
+async function runSeed(): Promise<void> {
   const allowDemoData =
     process.env.NODE_ENV !== "production" ||
     process.env.SEED_DEMO_DATA === "true";
@@ -141,18 +121,66 @@ async function runSeed(): Promise<void> {
     process.env.NODE_ENV !== "production" ||
     process.env.ENABLE_DEMO_LOGIN === "true";
 
-  const existingUsers = await prisma.user.count();
-  if (existingUsers > 0) {
-    if (allowDemoData) {
-      const bagCount = await prisma.bag.count();
-      const adminUser = await prisma.user.findFirst({
-        where: { role: "admin" },
+  // Fast path on serverless cold starts when DB and built-in assets are already seeded:
+  // skips Supabase Storage uploads and sequential upsert round-trips.
+  const [existingMaster, existingBuiltInImages, existingUsers] =
+    await Promise.all([
+      prisma.masterConfig.findUnique({
+        where: { id: "default" },
         select: { id: true },
+      }),
+      prisma.publicImage.count({ where: { isBuiltIn: true } }),
+      prisma.user.count(),
+    ]);
+
+  if (
+    existingMaster &&
+    existingBuiltInImages >= SAMPLE_ASSETS.length &&
+    existingUsers > 0
+  ) {
+    await maybeSeedOperationalStarter(allowDemoData);
+    return;
+  }
+
+  await Promise.all([
+    ...SAMPLE_ASSETS.map(async (asset) => {
+      await ensureBuiltInAsset(asset.storageKey, asset.svg);
+      await prisma.publicImage.upsert({
+        where: { storageKey: asset.storageKey },
+        update: {},
+        create: {
+          id: asset.id,
+          label: asset.label,
+          storageKey: asset.storageKey,
+          mimeType: "image/svg+xml",
+          isBuiltIn: true,
+        },
       });
-      if (bagCount === 0 && adminUser) {
-        await seedOperationalStarter(adminUser.id);
-      }
-    }
+    }),
+    prisma.masterConfig.upsert({
+      where: { id: "default" },
+      update: {},
+      create: {
+        id: "default",
+        kilns: JSON.stringify(DEFAULT_MASTER_LISTS.kilns),
+        screens: JSON.stringify(DEFAULT_MASTER_LISTS.screens),
+        sizes: JSON.stringify(DEFAULT_MASTER_LISTS.sizes),
+        silos: JSON.stringify(DEFAULT_MASTER_LISTS.silos),
+        shifts: JSON.stringify(DEFAULT_MASTER_LISTS.shifts),
+        qualities: JSON.stringify(DEFAULT_MASTER_LISTS.qualities),
+        locations: JSON.stringify(DEFAULT_MASTER_LISTS.locations),
+        shelfLife: DEFAULT_MASTER_LISTS.shelfLife,
+        w1: DEFAULT_MASTER_LISTS.w1,
+        w2: DEFAULT_MASTER_LISTS.w2,
+        dead: DEFAULT_MASTER_LISTS.dead,
+        defaultPublicViewMode: "customer_card",
+        defaultPublicImageId: "sample-brand-showcase",
+      },
+    }),
+  ]);
+
+  if (existingUsers > 0) {
+    await maybeSeedOperationalStarter(allowDemoData);
     return;
   }
 

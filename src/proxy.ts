@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session-token";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -35,32 +34,21 @@ function clearSessionIfPresent(
 
 /**
  * Protects internal operations pages while leaving public QR routes (/q/*) open.
- * Verifies the session user still exists in the database so stale cookies after
- * database resets cannot cause redirect loops.
+ * Verifies the signed session JWT locally to avoid adding a DB round-trip per
+ * navigation; protected server pages and APIs verify the user record in Postgres.
  */
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = await verifySessionToken(token);
-
-  let isAuthenticated = false;
-  if (session) {
-    try {
-      const dbUser = await prisma.user.findUnique({
-        where: { id: session.userId },
-        select: { id: true },
-      });
-      isAuthenticated = Boolean(dbUser);
-    } catch {
-      isAuthenticated = false;
-    }
-  }
+  const reauthRequested = searchParams.get("reauth") === "1";
+  const isAuthenticated = Boolean(session) && !reauthRequested;
 
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 
-  if (isProtected && !isAuthenticated) {
+  if (isProtected && !session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return clearSessionIfPresent(
