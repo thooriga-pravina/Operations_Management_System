@@ -219,7 +219,12 @@ export async function queryScanLogs(
     effectiveScanFrom = sevenDaysStartDate;
     effectiveScanTo = todayDate;
   } else if ((scanPreset === "date" || scanPreset === "range") && scanFrom && scanTo) {
-    scanRange = parseLocalDateRangeBetweenUtc(scanFrom, scanTo, tzOffset);
+    const between = parseLocalDateRangeBetweenUtc(scanFrom, scanTo, tzOffset);
+    if (between) {
+      scanRange = { gte: between.gte, lt: between.lt };
+      effectiveScanFrom = between.from;
+      effectiveScanTo = between.to;
+    }
   }
   if (scanRange) {
     conditions.push({ scannedAt: scanRange });

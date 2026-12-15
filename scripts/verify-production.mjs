@@ -495,6 +495,10 @@ async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
       `${baseUrl}/api/logs?bag=${testBarcode}&scanPreset=date&scanDate=2025-01-01&tzOffset=330`,
       { headers: authHeaders }
     );
+    assert(
+      emptyDateRes.res.status === 200,
+      `GET /api/logs emptyDate expected 200, got ${emptyDateRes.res.status}: ${emptyDateRes.text}`
+    );
     const emptyDateJson = JSON.parse(emptyDateRes.text);
     assert(
       emptyDateJson.logs?.length === 0 && emptyDateJson.summary?.totalScans === 0,
@@ -512,10 +516,13 @@ async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
       `${baseUrl}/api/logs?bag=${testBarcode}&scanPreset=range&scanFrom=${istYesterday}&scanTo=${istToday}&packedFrom=2026-11-15&packedTo=2026-11-20&tzOffset=330`,
       { headers: authHeaders }
     );
+    assert(
+      rangeLogsRes.res.status === 200,
+      `Multi-day scan/packed range expected 200, got ${rangeLogsRes.res.status}: ${rangeLogsRes.text}`
+    );
     const rangeJson = JSON.parse(rangeLogsRes.text);
     assert(
-      rangeLogsRes.res.status === 200 &&
-        rangeJson.logs?.length === 2 &&
+      rangeJson.logs?.length === 2 &&
         rangeJson.appliedFilters?.scanPreset === "range" &&
         rangeJson.appliedFilters?.packedFrom === "2026-11-15" &&
         rangeJson.appliedFilters?.packedTo === "2026-11-20",
