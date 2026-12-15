@@ -68,6 +68,7 @@ export interface DashboardSnapshot {
   from: string;
   to: string;
   pendingLabQcCount?: number;
+  rejectedLabQcCount?: number;
   pendingDispatchQcCount?: number;
   scanAnalytics?: ScanAnalyticsSummary;
   packedQty: number;
@@ -135,15 +136,18 @@ export interface DashboardSnapshot {
 
 function OperationsAlertBar({
   pendingLabQcCount = 0,
+  rejectedLabQcCount = 0,
   pendingDispatchQcCount = 0,
   alertBagsCount = 0,
 }: {
   pendingLabQcCount?: number;
+  rejectedLabQcCount?: number;
   pendingDispatchQcCount?: number;
   alertBagsCount?: number;
 }) {
   if (
     pendingLabQcCount === 0 &&
+    rejectedLabQcCount === 0 &&
     pendingDispatchQcCount === 0 &&
     alertBagsCount === 0
   ) {
@@ -160,6 +164,16 @@ function OperationsAlertBar({
         >
           <FlaskConical className="h-3.5 w-3.5" />
           Pending Lab QC: {pendingLabQcCount} bag(s)
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      )}
+      {rejectedLabQcCount > 0 && (
+        <Link
+          href="/quality"
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-3 py-1 font-semibold text-rose-700 transition hover:bg-rose-50"
+        >
+          <FlaskConical className="h-3.5 w-3.5" />
+          Lab QC Rejected: {rejectedLabQcCount} bag(s)
           <ArrowRight className="h-3 w-3" />
         </Link>
       )}
@@ -621,6 +635,7 @@ export function DashboardClient({
       {/* Pending QC & Counterfeit Alert Strip */}
       <OperationsAlertBar
         pendingLabQcCount={data.pendingLabQcCount}
+        rejectedLabQcCount={data.rejectedLabQcCount}
         pendingDispatchQcCount={data.pendingDispatchQcCount}
         alertBagsCount={
           data.scanAnalytics?.topBags.filter((b) => Boolean(b.alertReason))

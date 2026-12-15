@@ -9,7 +9,7 @@ import {
   FlaskConical,
   ScanLine,
 } from "lucide-react";
-import { fmtDateGB, type ShelfInfo } from "@/lib/quicklime";
+import { fmtDateGB, getBagQcDisplay, type ShelfInfo } from "@/lib/quicklime";
 import { BagLabelModal, type LabelBagInfo } from "@/components/BagLabelModal";
 import {
   KpiCard,
@@ -227,13 +227,12 @@ export function StockClient({
                   • {b.location} ({b.kiln})
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
-                  <StatusBadge tone={b.qualityApproved ? "teal" : "amber"}>
-                    {b.qualityApproved
-                      ? b.quality
-                      : b.reQcRequired
-                        ? "Re-QC Pending"
-                        : "Pending QC"}
-                  </StatusBadge>
+                  {(() => {
+                    const qcInfo = getBagQcDisplay(b);
+                    return (
+                      <StatusBadge tone={qcInfo.tone}>{qcInfo.label}</StatusBadge>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() =>
@@ -302,15 +301,14 @@ export function StockClient({
                       <span className="font-mono">{b.qty.toFixed(3)} MT</span>
                     </td>
                     <td className={ui.td}>
-                      <StatusBadge
-                        tone={b.qualityApproved ? "teal" : "amber"}
-                      >
-                        {b.qualityApproved
-                          ? b.quality
-                          : b.reQcRequired
-                            ? "Re-QC Pending"
-                            : "Pending QC"}
-                      </StatusBadge>
+                      {(() => {
+                        const qcInfo = getBagQcDisplay(b);
+                        return (
+                          <StatusBadge tone={qcInfo.tone}>
+                            {qcInfo.label}
+                          </StatusBadge>
+                        );
+                      })()}
                     </td>
                     <td className={ui.td}>{b.location}</td>
                     <td className={ui.td}>

@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { generateQrToken } from "@/lib/codes";
 import { prisma } from "@/lib/prisma";
 import {
+  QC_REJECTED_LABEL,
   barcodeFromOrdinal,
   makeFinalLot,
   makeOpeningStockLot,
@@ -339,7 +340,8 @@ export async function PATCH(request: NextRequest) {
     const nextPackedBy = body.packedBy?.trim() || bag.packedBy;
     const nextRemarks =
       typeof body.remarks === "string" ? body.remarks.trim() : bag.remarks;
-    const nextApproved = nextQuality !== "Pending QC";
+    const nextApproved =
+      nextQuality !== "Pending QC" && nextQuality !== QC_REJECTED_LABEL;
     const nextQcBy =
       typeof body.qcBy === "string" ? body.qcBy.trim() : bag.qcBy;
     const nextQcDate =

@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_PUBLIC_FIELDS,
+  QC_REJECTED_LABEL,
   fmtDateGB,
+  getBagQcDisplay,
   PUBLIC_FIELD_OPTIONS,
   type PublicFieldKey,
 } from "@/lib/quicklime";
@@ -1433,13 +1435,16 @@ export function BarcodesClient({
                         )}
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusBadge
-                          tone={b.qualityApproved ? "emerald" : "amber"}
-                        >
-                          {b.qualityApproved
-                            ? `${b.quality}${b.qcPurity != null ? ` • ${b.qcPurity}%` : ""}`
-                            : "Pending QC"}
-                        </StatusBadge>
+                        {(() => {
+                          const qcInfo = getBagQcDisplay(b);
+                          return (
+                            <StatusBadge tone={qcInfo.tone}>
+                              {b.qualityApproved && b.qcPurity != null
+                                ? `${qcInfo.label} • ${b.qcPurity}%`
+                                : qcInfo.label}
+                            </StatusBadge>
+                          );
+                        })()}
                         <StatusBadge
                           tone={
                             b.dispatchStatus === "DISPATCHED"
@@ -1607,13 +1612,16 @@ export function BarcodesClient({
                           </td>
                           <td className={ui.td}>
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <StatusBadge
-                                tone={b.qualityApproved ? "emerald" : "amber"}
-                              >
-                                {b.qualityApproved
-                                  ? `${b.quality}${b.qcPurity != null ? ` • ${b.qcPurity}%` : ""}`
-                                  : "Pending QC"}
-                              </StatusBadge>
+                              {(() => {
+                                const qcInfo = getBagQcDisplay(b);
+                                return (
+                                  <StatusBadge tone={qcInfo.tone}>
+                                    {b.qualityApproved && b.qcPurity != null
+                                      ? `${qcInfo.label} • ${b.qcPurity}%`
+                                      : qcInfo.label}
+                                  </StatusBadge>
+                                );
+                              })()}
                               <StatusBadge
                                 tone={
                                   b.dispatchStatus === "DISPATCHED"
@@ -2345,6 +2353,9 @@ export function BarcodesClient({
                           className={ui.select}
                         >
                           <option value="Pending QC">Pending QC</option>
+                          <option value={QC_REJECTED_LABEL}>
+                            {QC_REJECTED_LABEL}
+                          </option>
                           {masterOptions.qualities.map((q) => (
                             <option key={q} value={q}>
                               {q}
@@ -2359,7 +2370,11 @@ export function BarcodesClient({
                           step="0.1"
                           min={0}
                           max={100}
-                          disabled={isLocked || inQuality === "Pending QC"}
+                          disabled={
+                            isLocked ||
+                            inQuality === "Pending QC" ||
+                            inQuality === QC_REJECTED_LABEL
+                          }
                           value={inPurity}
                           onChange={(e) => setInPurity(e.target.value)}
                           placeholder="e.g. 94.2"

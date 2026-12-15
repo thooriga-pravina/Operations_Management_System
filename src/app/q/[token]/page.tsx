@@ -192,10 +192,16 @@ async function PublicQrContent({
                 className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                   bag.qualityApproved
                     ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-amber-500/20 text-amber-300"
+                    : bag.quality === "QC Rejected"
+                      ? "bg-rose-500/20 text-rose-300"
+                      : "bg-amber-500/20 text-amber-300"
                 }`}
               >
-                {bag.qualityApproved ? "Verified Pass" : "QC In Progress"}
+                {bag.qualityApproved
+                  ? "Verified Pass"
+                  : bag.quality === "QC Rejected"
+                    ? "Quality Hold"
+                    : "QC In Progress"}
               </span>
             )}
           </div>
@@ -255,6 +261,11 @@ async function PublicQrContent({
                     Certified Date: {fmtDateGB(bag.qcDate)}
                   </div>
                 )}
+              </div>
+            ) : bag.quality === "QC Rejected" ? (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-900">
+                Quality Hold — this bag did not pass quality release and is
+                restricted from dispatch.
               </div>
             ) : (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-900">

@@ -10,7 +10,12 @@ import {
   Plus,
   QrCode,
 } from "lucide-react";
-import { fmtDateGB, validBagWeight } from "@/lib/quicklime";
+import {
+  QC_REJECTED_LABEL,
+  fmtDateGB,
+  getBagQcDisplay,
+  validBagWeight,
+} from "@/lib/quicklime";
 import type { MasterSnapshot } from "@/lib/quicklime-server";
 import { BagLabelModal, type LabelBagInfo } from "@/components/BagLabelModal";
 import {
@@ -270,7 +275,9 @@ export function PackingClient({
     (s, r) => s + (validBagWeight(r.qty) ? Number(r.qty) : 0),
     0
   );
-  const pendingQcCount = bags.filter((b) => !b.qualityApproved).length;
+  const pendingQcCount = bags.filter(
+    (b) => !b.qualityApproved && b.quality !== QC_REJECTED_LABEL
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -385,9 +392,10 @@ export function PackingClient({
                     {b.batchNo} • {fmtDateGB(b.packedDate)}
                   </div>
                 </div>
-                <StatusBadge tone={b.qualityApproved ? "emerald" : "amber"}>
-                  {b.qualityApproved ? b.quality : "Pending QC"}
-                </StatusBadge>
+                {(() => {
+                  const qcInfo = getBagQcDisplay(b);
+                  return <StatusBadge tone={qcInfo.tone}>{qcInfo.label}</StatusBadge>;
+                })()}
               </div>
               <div className="text-xs text-zinc-700">
                 {b.size} • <span className="font-mono">{b.qty.toFixed(3)} MT</span>{" "}
@@ -478,11 +486,14 @@ export function PackingClient({
                   </td>
                   <td className={ui.td}>{b.location}</td>
                   <td className={ui.td}>
-                    <StatusBadge
-                      tone={b.qualityApproved ? "emerald" : "amber"}
-                    >
-                      {b.qualityApproved ? b.quality : "Pending QC"}
-                    </StatusBadge>
+                    {(() => {
+                      const qcInfo = getBagQcDisplay(b);
+                      return (
+                        <StatusBadge tone={qcInfo.tone}>
+                          {qcInfo.label}
+                        </StatusBadge>
+                      );
+                    })()}
                   </td>
                   <td className={ui.td}>
                     <StatusBadge

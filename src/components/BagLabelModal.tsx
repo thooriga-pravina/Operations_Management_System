@@ -34,9 +34,14 @@ export function BagLabelModal({
   const originParam = origin ? `&origin=${encodeURIComponent(origin)}` : "";
   const qrSrc = `/api/barcodes/code?type=qr&barcodeNo=${encodeURIComponent(bag.barcodeNo)}${originParam}`;
   const bcSrc = `/api/barcodes/code?type=barcode&barcodeNo=${encodeURIComponent(bag.barcodeNo)}`;
-  const qualityText = bag.qualityApproved ? bag.quality : "Pending QC";
+  const qualityText = bag.qualityApproved
+    ? bag.quality
+    : bag.quality === "QC Rejected"
+      ? "QC Rejected"
+      : "Pending QC";
   const isLow = qualityText.toLowerCase().includes("low");
-  const isPending = !bag.qualityApproved;
+  const isRejected = !bag.qualityApproved && qualityText === "QC Rejected";
+  const isPending = !bag.qualityApproved && !isRejected;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-3 backdrop-blur-[1px] sm:p-4 print:static print:bg-white print:p-0">
@@ -48,7 +53,11 @@ export function BagLabelModal({
             </h2>
             <p className="text-xs text-zinc-500">
               Barcode {bag.barcodeNo} •{" "}
-              {bag.qualityApproved ? "QC Approved" : "QC Pending"}
+              {bag.qualityApproved
+                ? "QC Approved"
+                : isRejected
+                  ? "QC Rejected"
+                  : "QC Pending"}
             </p>
           </div>
           <button
@@ -144,11 +153,13 @@ export function BagLabelModal({
             <div className="px-3 py-2 sm:border-l sm:border-slate-300 sm:px-4 sm:py-2.5">
               <span
                 className={`inline-block rounded-md px-3 py-1 text-xs font-extrabold uppercase text-white ${
-                  isPending
-                    ? "bg-[#8a6500]"
-                    : isLow
-                      ? "bg-[#ef6c22]"
-                      : "bg-[#17862d]"
+                  isRejected
+                    ? "bg-rose-700"
+                    : isPending
+                      ? "bg-[#8a6500]"
+                      : isLow
+                        ? "bg-[#ef6c22]"
+                        : "bg-[#17862d]"
                 }`}
               >
                 {qualityText}

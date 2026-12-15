@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { shelfStatusAsOf } from "@/lib/quicklime";
+import { QC_REJECTED_LABEL, shelfStatusAsOf } from "@/lib/quicklime";
 import {
   getBagAllocationMaps,
   getMasterSnapshot,
@@ -73,7 +73,9 @@ export async function GET(request: NextRequest) {
     summary: {
       totalAvailable: available.length,
       totalQty: available.reduce((s, b) => s + b.qty, 0),
-      pendingQc: available.filter((b) => !b.qualityApproved).length,
+      pendingQc: available.filter(
+        (b) => !b.qualityApproved && b.quality !== QC_REJECTED_LABEL
+      ).length,
       counts,
     },
   });

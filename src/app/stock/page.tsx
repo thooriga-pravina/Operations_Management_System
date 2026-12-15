@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { StockClient } from "@/components/StockClient";
 import { prisma } from "@/lib/prisma";
-import { shelfStatusAsOf } from "@/lib/quicklime";
+import { QC_REJECTED_LABEL, shelfStatusAsOf } from "@/lib/quicklime";
 import {
   getBagAllocationMaps,
   getMasterSnapshot,
@@ -61,7 +61,9 @@ async function StockContent({
         summary={{
           totalAvailable: available.length,
           totalQty: available.reduce((s, b) => s + b.qty, 0),
-          pendingQc: available.filter((b) => !b.qualityApproved).length,
+          pendingQc: available.filter(
+            (b) => !b.qualityApproved && b.quality !== QC_REJECTED_LABEL
+          ).length,
           counts,
         }}
       />

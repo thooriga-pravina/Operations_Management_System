@@ -5,6 +5,7 @@ import {
   DEFAULT_PUBLIC_BRAND_TITLE,
   DEFAULT_PUBLIC_FIELDS,
   DEFAULT_PUBLIC_FOOTER_NOTE,
+  QC_REJECTED_LABEL,
   isApprovedQc,
   isRejectedQc,
   monthEndDate,
@@ -480,7 +481,12 @@ export async function computeDashboardSnapshot(
   const pendingDispatchQcCount = dispatches.filter(
     (d) => d.qcStatus === "Pending"
   ).length;
-  const pendingLabQcCount = bags.filter((b) => !b.qualityApproved).length;
+  const pendingLabQcCount = bags.filter(
+    (b) => !b.qualityApproved && b.quality !== QC_REJECTED_LABEL
+  ).length;
+  const rejectedLabQcCount = bags.filter(
+    (b) => !b.qualityApproved && b.quality === QC_REJECTED_LABEL
+  ).length;
 
   const userMap = new Map(users.map((u) => [u.id, u.name]));
   const imageMap = new Map(master.publicImages.map((img) => [img.id, img.label]));
@@ -558,7 +564,9 @@ export async function computeDashboardSnapshot(
           ? b.quality
           : b.reQcRequired
             ? "RE-QC PENDING"
-            : "PENDING QC",
+            : b.quality === QC_REJECTED_LABEL
+              ? "QC REJECTED"
+              : "PENDING QC",
         qcPurity: b.qcPurity,
         qcBy: b.qcBy,
         location: b.location,
@@ -614,6 +622,7 @@ export async function computeDashboardSnapshot(
     mode,
     from,
     pendingLabQcCount,
+    rejectedLabQcCount,
     pendingDispatchQcCount,
     scanAnalytics,
     to,
@@ -756,5 +765,169 @@ export async function getBagFullTraceability(bagId: string) {
       : null,
     transfers: bag.stockTransfers,
     totalScans: bag._count.scanLogs,
+  };
+}
+
+export async function getQualityWorkbenchSnapshot() {
+  const [bags, attachments, { allocatedByBagId }] = await Promise.all([
+    prisma.bag.findMany({
+      orderBy: [{ packedDate: "desc" }, { barcodeNo: "asc" }],
+    }),
+    prisma.attachment.findMany({
+      where: { kind: "quality" },
+      select: { id: true, fileName: true, sizeBytes: true },
+    }),
+    getBagAllocationMaps(),
+  ]);
+
+  const attMap = new Map(attachments.map((a) => [a.id, a]));
+  type BagRecord = (typeof bags)[number];
+  type QualityAttachment = { id: string; fileName: string; sizeBytes: number };
+
+  function toBatchFirst(b: BagRecord) {
+    return {
+      packedDate: b.packedDate,
+      shift: b.shift,
+      kiln: b.kiln,
+      size: b.size,
+      silo: b.silo,
+      lot: b.lot,
+      packingLot: b.packingLot,
+      quality: b.quality,
+      qcPurity: b.qcPurity,
+      qcBy: b.qcBy,
+      qcDate: b.qcDate,
+      reQcRequired: b.reQcRequired,
+      reQcReason: b.reQcReason,
+      previousQuality: b.previousQuality,
+      previousQcPurity: b.previousQcPurity,
+    };
+  }
+
+  const byBatch = new Map<
+    string,
+    {
+      batchId: string;
+      batchNo: string;
+      allBags: BagRecord[];
+      pendingBags: BagRecord[];
+      approvedBags: BagRecord[];
+      attachment: QualityAttachment | null;
+    }
+  >();
+
+  for (const b of bags) {
+    const key = b.batchId || b.packingLot || b.lot;
+    let group = byBatch.get(key);
+    if (!group) {
+      group = {
+        batchId: key,
+        batchNo: b.batchNo || b.packingLot || key,
+        allBags: [],
+        pendingBags: [],
+        approvedBags: [],
+        attachment: b.qcAttachmentId
+          ? attMap.get(b.qcAttachmentId) ?? null
+          : null,
+      };
+      byBatch.set(key, group);
+    }
+
+    group.allBags.push(b);
+    if (!group.attachment && b.qcAttachmentId) {
+      group.attachment = attMap.get(b.qcAttachmentId) ?? null;
+    }
+
+    if (b.qualityApproved) {
+      group.approvedBags.push(b);
+    } else if (b.quality !== QC_REJECTED_LABEL) {
+      group.pendingBags.push(b);
+    }
+  }
+
+  const pendingBatches = Array.from(byBatch.values())
+    .filter((g) => g.pendingBags.length > 0)
+    .map((g) => {
+      const first = g.pendingBags[0];
+      return {
+        batchId: g.batchId,
+        batchNo: g.batchNo,
+        approved: false,
+        bagsCount: g.pendingBags.length,
+        totalBatchBags: g.allBags.length,
+        qty: g.pendingBags.reduce((sum, b) => sum + b.qty, 0),
+        pendingBarcodes: g.pendingBags.map((b) => b.barcodeNo),
+        sampleBarcode: first.barcodeNo,
+        first: toBatchFirst(first),
+        attachment: g.attachment,
+      };
+    });
+
+  const approvedBatches = Array.from(byBatch.values())
+    .filter((g) => g.pendingBags.length === 0 && g.approvedBags.length > 0)
+    .map((g) => {
+      const first = g.approvedBags[0];
+      return {
+        batchId: g.batchId,
+        batchNo: g.batchNo,
+        approved: true,
+        bagsCount: g.approvedBags.length,
+        totalBatchBags: g.allBags.length,
+        qty: g.approvedBags.reduce((sum, b) => sum + b.qty, 0),
+        pendingBarcodes: [] as string[],
+        sampleBarcode: first.barcodeNo,
+        first: toBatchFirst(first),
+        attachment: g.attachment,
+      };
+    });
+
+  const rejectedBags = bags
+    .filter((b) => !b.qualityApproved && b.quality === QC_REJECTED_LABEL)
+    .sort((a, b) => b.qcDate.localeCompare(a.qcDate) || a.barcodeNo.localeCompare(b.barcodeNo))
+    .map((b) => ({
+      id: b.id,
+      barcodeNo: b.barcodeNo,
+      batchId: b.batchId,
+      batchNo: b.batchNo,
+      packedDate: b.packedDate,
+      kiln: b.kiln,
+      size: b.size,
+      silo: b.silo,
+      qty: b.qty,
+      location: b.location,
+      packingLot: b.packingLot,
+      lot: b.lot,
+      qcPurity: b.qcPurity,
+      qcBy: b.qcBy,
+      qcDate: b.qcDate,
+      qcRemarks: b.qcRemarks,
+      allocated: allocatedByBagId.has(b.id),
+    }));
+
+  const reQcAvailable = bags
+    .filter(
+      (b) =>
+        b.reQcCompletedDate &&
+        b.qualityApproved &&
+        !allocatedByBagId.has(b.id)
+    )
+    .map((b) => ({
+      id: b.id,
+      barcodeNo: b.barcodeNo,
+      quality: b.quality,
+      lot: b.lot,
+      packedDate: b.packedDate,
+      size: b.size,
+      qty: b.qty,
+      location: b.location,
+      qcPurity: b.qcPurity,
+      reQcCompletedDate: b.reQcCompletedDate,
+    }));
+
+  return {
+    pendingBatches,
+    approvedBatches,
+    rejectedBags,
+    reQcAvailable,
   };
 }

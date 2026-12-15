@@ -301,6 +301,35 @@ export function parsePublicFieldsJson(
   }
 }
 
+export const QC_REJECTED_LABEL = "QC Rejected";
+
+export function isBagQcRejected(bag: {
+  qualityApproved: boolean;
+  quality?: string | null;
+}): boolean {
+  return !bag.qualityApproved && bag.quality === QC_REJECTED_LABEL;
+}
+
+export function getBagQcDisplay(bag: {
+  qualityApproved: boolean;
+  quality?: string | null;
+  reQcRequired?: boolean;
+}): {
+  label: string;
+  tone: "emerald" | "teal" | "amber" | "rose";
+} {
+  if (bag.qualityApproved) {
+    return { label: bag.quality || "Approved", tone: "emerald" };
+  }
+  if (bag.reQcRequired) {
+    return { label: "Re-QC Pending", tone: "rose" };
+  }
+  if (bag.quality === QC_REJECTED_LABEL) {
+    return { label: QC_REJECTED_LABEL, tone: "rose" };
+  }
+  return { label: "Pending QC", tone: "amber" };
+}
+
 export function isRejectedQc(status: string | null | undefined): boolean {
   return /reject|return/i.test(String(status || ""));
 }

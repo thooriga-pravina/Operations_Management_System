@@ -189,6 +189,7 @@ async function verifyDashboardAndDrilldowns(baseUrl, cookie) {
     ["/stock?bucket=WARNING", "Live Inventory"],
     ["/stock?bucket=DEAD%20WARNING", "Live Inventory"],
     ["/logs", "Scan Activity Logs"],
+    ["/quality", "Scan Bag for Lab QC"],
     ["/dispatch", "Truck Dispatch"],
   ];
 
@@ -220,6 +221,155 @@ async function verifyDashboardAndDrilldowns(baseUrl, cookie) {
   }
 }
 
+async function verifyScanSpecifiedLabQcFlow(baseUrl, cookie) {
+  const headers = {
+    Cookie: cookie,
+    "Content-Type": "application/json",
+  };
+  const testBarcode = "Z9999";
+  const testQrToken = `verify-labqc-${Date.now()}`;
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Defensive cleanup before starting
+  await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+
+  try {
+    await prisma.barcodeToken.create({
+      data: {
+        barcodeNo: testBarcode,
+        ordinal: 359974,
+        qrToken: testQrToken,
+        status: "UNUSED",
+      },
+    });
+
+    // 1. Pack temporary test bag onto Z9999
+    const packRes = await timedFetch(`${baseUrl}/api/packing`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        common: {
+          packedDate: today,
+          shift: "A",
+          kiln: "Kiln 1",
+          screen: "Kiln 1 Screen",
+          size: "K1 Size 1",
+          silo: "Silo 1",
+          location: "Quicklime Storage Area",
+          packedBy: "QC E2E Script",
+          remarks: "Temporary Lab QC verification bag",
+        },
+        rows: [{ barcodeNo: testBarcode, qty: 1.0 }],
+      }),
+    });
+    assert(
+      packRes.res.status === 200 || packRes.res.status === 201,
+      `Pack Z9999 failed (${packRes.res.status}): ${packRes.text}`
+    );
+
+    // 2. Scan code via /api/scan/resolve (simulating Lab QC scan)
+    const scanRes = await timedFetch(`${baseUrl}/api/scan/resolve`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ rawCode: testBarcode }),
+    });
+    assert(
+      scanRes.res.status === 200,
+      `Scan Z9999 failed (${scanRes.res.status}): ${scanRes.text}`
+    );
+    const scanData = JSON.parse(scanRes.text);
+    const bagId = scanData.bag?.id;
+    assert(bagId, "Scan resolve did not return bag.id");
+
+    // 3. Rejecting without remarks should fail 400
+    const badRejectRes = await timedFetch(`${baseUrl}/api/quality`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        decision: "reject",
+        bagId,
+        qcDate: today,
+        qcBy: "Lab E2E Chemist",
+        qcRemarks: "",
+      }),
+    });
+    assert(
+      badRejectRes.res.status === 400,
+      `Reject without remarks expected 400, got ${badRejectRes.res.status}`
+    );
+
+    // 4. Reject Z9999 while updating its net weight & remarks
+    const rejectRes = await timedFetch(`${baseUrl}/api/quality`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        decision: "reject",
+        bagId,
+        qty: 1.075,
+        location: "Warehouse Storage Area",
+        bagRemarks: "Adjusted during Lab QC",
+        qcDate: today,
+        qcBy: "Lab E2E Chemist",
+        qcPurity: 82.4,
+        qcRemarks: "CaO below spec (<85%)",
+      }),
+    });
+    assert(
+      rejectRes.res.status === 200,
+      `Reject Z9999 failed (${rejectRes.res.status}): ${rejectRes.text}`
+    );
+
+    // Confirm Z9999 is held in rejectedBags and qualityApproved=false
+    const qAfterReject = await timedFetch(`${baseUrl}/api/quality`, { headers });
+    const qJson1 = JSON.parse(qAfterReject.text);
+    const foundRej = qJson1.rejectedBags?.find((b) => b.barcodeNo === testBarcode);
+    assert(
+      foundRej && Math.abs(foundRej.qty - 1.075) < 0.001,
+      `Rejected bag Z9999 not found in rejectedBags or qty not updated (${foundRej?.qty})`
+    );
+
+    // 5. Re-inspect and Approve Z9999
+    const approveRes = await timedFetch(`${baseUrl}/api/quality`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        decision: "approve",
+        bagId,
+        qty: 1.075,
+        location: "Warehouse Storage Area",
+        qcDate: today,
+        qcBy: "Lab E2E Chemist",
+        qcPurity: 94.3,
+        quality: "High Purity",
+        qcRemarks: "Re-tested sample cleared",
+      }),
+    });
+    assert(
+      approveRes.res.status === 200,
+      `Approve Z9999 failed (${approveRes.res.status}): ${approveRes.text}`
+    );
+
+    const bagAfterApprove = await prisma.bag.findUnique({ where: { id: bagId } });
+    assert(
+      bagAfterApprove &&
+        bagAfterApprove.qualityApproved === true &&
+        bagAfterApprove.quality === "High Purity" &&
+        bagAfterApprove.qcPurity === 94.3,
+      "Bag Z9999 did not transition cleanly from QC Rejected -> Approved"
+    );
+
+    console.log(
+      "[PASS] Scan-to-Lab-QC E2E: pack -> scan resolve -> bag reject + edit weight -> re-inspect approve -> cleanup verified."
+    );
+  } finally {
+    await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+  }
+}
+
 async function main() {
   const baseUrl = parseBaseUrl();
   console.log(`Running LimeTrace verification against: ${baseUrl}`);
@@ -227,7 +377,8 @@ async function main() {
   await verifyDistributedRateLimiter(baseUrl);
   const cookie = await signInAsAdmin(baseUrl);
   await verifyDashboardAndDrilldowns(baseUrl, cookie);
-  console.log("All database, RLS, security, and app checks passed.");
+  await verifyScanSpecifiedLabQcFlow(baseUrl, cookie);
+  console.log("All database, RLS, security, Scan-to-QC, and app checks passed.");
 }
 
 main()

@@ -1,9 +1,19 @@
+import type { Bag } from "@/generated/prisma";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { makeFinalLot, makeOpeningStockLot } from "@/lib/quicklime";
-import { getBagAllocationMaps } from "@/lib/quicklime-server";
+import {
+  QC_REJECTED_LABEL,
+  makeFinalLot,
+  makeOpeningStockLot,
+  makePackingLot,
+  validBagWeight,
+} from "@/lib/quicklime";
+import {
+  getBagAllocationMaps,
+  getQualityWorkbenchSnapshot,
+} from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -13,68 +23,36 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [bags, attachments, { allocatedByBagId }] = await Promise.all([
-    prisma.bag.findMany({
-      orderBy: [{ packedDate: "desc" }, { barcodeNo: "asc" }],
-    }),
-    prisma.attachment.findMany({
-      where: { kind: "quality" },
-      select: { id: true, fileName: true, sizeBytes: true },
-    }),
-    getBagAllocationMaps(),
-  ]);
+  const snapshot = await getQualityWorkbenchSnapshot();
+  return NextResponse.json(snapshot);
+}
 
-  const attMap = new Map(attachments.map((a) => [a.id, a]));
-  const grouped = new Map<
-    string,
-    {
-      batchId: string;
-      batchNo: string;
-      approved: boolean;
-      bagsCount: number;
-      qty: number;
-      first: (typeof bags)[number];
-      attachment: { id: string; fileName: string; sizeBytes: number } | null;
-    }
-  >();
+interface QualityPostBody {
+  decision?: "approve" | "reject";
+  bagId?: string;
+  batchId?: string;
+  applyToBatch?: boolean;
+  qty?: number | string;
+  size?: string;
+  location?: string;
+  kiln?: string;
+  silo?: string;
+  bagRemarks?: string;
+  qcDate?: string;
+  qcBy?: string;
+  qcPurity?: number | string | null;
+  quality?: string;
+  qcRemarks?: string;
+  qcAttachmentId?: string | null;
+}
 
-  for (const b of bags) {
-    const key = b.batchId || b.packingLot || b.lot;
-    const g = grouped.get(key);
-    if (!g) {
-      grouped.set(key, {
-        batchId: key,
-        batchNo: b.batchNo || b.packingLot || key,
-        approved: b.qualityApproved,
-        bagsCount: 1,
-        qty: b.qty,
-        first: b,
-        attachment: b.qcAttachmentId
-          ? attMap.get(b.qcAttachmentId) ?? null
-          : null,
-      });
-    } else {
-      g.bagsCount += 1;
-      g.qty += b.qty;
-      g.approved = g.approved && b.qualityApproved;
-      if (!g.attachment && b.qcAttachmentId) {
-        g.attachment = attMap.get(b.qcAttachmentId) ?? null;
-      }
-    }
+function parseHistory(raw: string): unknown[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
-
-  const allBatches = Array.from(grouped.values());
-  const pendingBatches = allBatches.filter((b) => !b.approved);
-  const approvedBatches = allBatches.filter((b) => b.approved);
-  const reQcAvailable = bags.filter(
-    (b) => b.reQcCompletedDate && b.qualityApproved && !allocatedByBagId.has(b.id)
-  );
-
-  return NextResponse.json({
-    pendingBatches,
-    approvedBatches,
-    reQcAvailable,
-  });
 }
 
 export async function POST(request: NextRequest) {
@@ -84,78 +62,195 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = (await request.json()) as {
-    batchId?: string;
-    qcDate?: string;
-    qcBy?: string;
-    qcPurity?: number | string;
-    quality?: string;
-    qcRemarks?: string;
-    qcAttachmentId?: string | null;
-  };
-
+  const body = (await request.json()) as QualityPostBody;
+  const decision: "approve" | "reject" =
+    body.decision === "reject" ? "reject" : "approve";
+  const bagId = body.bagId?.trim() ?? "";
   const batchId = body.batchId?.trim() ?? "";
+  const applyToBatch = Boolean(body.applyToBatch);
   const qcDate = body.qcDate?.trim() ?? "";
   const qcBy = body.qcBy?.trim() ?? "";
-  const quality = body.quality?.trim() ?? "";
-  const purity = Number(body.qcPurity);
+  const qualityInput = body.quality?.trim() ?? "";
+  const qcRemarks = body.qcRemarks?.trim() ?? "";
 
-  if (
-    !batchId ||
-    !qcDate ||
-    !qcBy ||
-    !quality ||
-    !Number.isFinite(purity) ||
-    purity <= 0 ||
-    purity > 100
-  ) {
+  const hasPurity =
+    body.qcPurity !== undefined &&
+    body.qcPurity !== null &&
+    String(body.qcPurity).trim() !== "";
+  const parsedPurity = hasPurity ? Number(body.qcPurity) : null;
+
+  if (!qcDate || !qcBy) {
     return NextResponse.json(
-      {
-        error:
-          "Select a pending batch and enter QC Date, Controller, Tested Purity (0–100%), and Final Quality.",
-      },
+      { error: "Enter QC Date and Quality Controller." },
       { status: 400 }
     );
   }
 
-  const bags = await prisma.bag.findMany({ where: { batchId } });
-  if (bags.length === 0) {
-    return NextResponse.json({ error: "Batch not found." }, { status: 404 });
+  if (
+    parsedPurity !== null &&
+    (!Number.isFinite(parsedPurity) || parsedPurity <= 0 || parsedPurity > 100)
+  ) {
+    return NextResponse.json(
+      { error: "Tested Purity CaO must be between 0 and 100%." },
+      { status: 400 }
+    );
   }
 
-  const first = bags[0];
-  const finalLot =
-    first.stockSource === "OPENING_STOCK"
-      ? makeOpeningStockLot(
-          {
-            kiln: first.kiln,
-            quality,
-            size: first.size,
-            packedDate: first.packedDate,
-          },
-          first.openingGroupSequence || 1
-        )
-      : makeFinalLot({
-          kiln: first.kiln,
-          quality,
-          size: first.size,
-          silo: first.silo,
-          packedDate: first.packedDate,
-          shift: first.shift,
-        });
+  if (decision === "approve") {
+    if (
+      !qualityInput ||
+      qualityInput === "Pending QC" ||
+      qualityInput === QC_REJECTED_LABEL ||
+      parsedPurity === null
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Enter Tested Purity (0–100%) and Final Quality Classification to approve.",
+        },
+        { status: 400 }
+      );
+    }
+  } else if (!qcRemarks) {
+    return NextResponse.json(
+      { error: "Enter rejection reason / lab remarks before rejecting." },
+      { status: 400 }
+    );
+  }
 
-  const isReQc = first.reQcRequired;
-  const qcRemarks = body.qcRemarks?.trim() ?? "";
+  if (!bagId && !batchId) {
+    return NextResponse.json(
+      { error: "Scan a bag code or select a pending batch." },
+      { status: 400 }
+    );
+  }
+
+  const { allocatedByBagId } = await getBagAllocationMaps();
+
+  let primaryBag: Bag | null = null;
+  let targetBags: Bag[] = [];
+
+  if (bagId) {
+    primaryBag = await prisma.bag.findUnique({ where: { id: bagId } });
+    if (!primaryBag) {
+      return NextResponse.json({ error: "Bag not found." }, { status: 404 });
+    }
+    const alloc = allocatedByBagId.get(primaryBag.id);
+    if (alloc) {
+      return NextResponse.json(
+        {
+          error: `Bag ${primaryBag.barcodeNo} is already assigned to truck ${alloc.vehicle} (${alloc.qcStatus}) and cannot be altered in Lab QC.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    targetBags = [primaryBag];
+    if (applyToBatch && primaryBag.batchId) {
+      const siblings = await prisma.bag.findMany({
+        where: {
+          batchId: primaryBag.batchId,
+          id: { not: primaryBag.id },
+          qualityApproved: false,
+          quality: { not: QC_REJECTED_LABEL },
+        },
+      });
+      for (const s of siblings) {
+        if (!allocatedByBagId.has(s.id)) targetBags.push(s);
+      }
+    }
+  } else {
+    const batchBags = await prisma.bag.findMany({
+      where: {
+        batchId,
+        qualityApproved: false,
+        quality: { not: QC_REJECTED_LABEL },
+      },
+      orderBy: { barcodeNo: "asc" },
+    });
+    targetBags = batchBags.filter((b) => !allocatedByBagId.has(b.id));
+    if (targetBags.length === 0) {
+      return NextResponse.json(
+        { error: "No unallocated pending bags found in this batch." },
+        { status: 404 }
+      );
+    }
+  }
+
+  // Validate editable physical specs for the scanned bag when provided.
+  let editedPrimarySpecs: {
+    qty: number;
+    size: string;
+    location: string;
+    kiln: string;
+    silo: string;
+    remarks: string;
+  } | null = null;
+
+  if (primaryBag) {
+    const nextQty =
+      body.qty !== undefined && String(body.qty).trim() !== ""
+        ? Number(body.qty)
+        : primaryBag.qty;
+    if (!validBagWeight(nextQty)) {
+      return NextResponse.json(
+        { error: "Bag weight must be between 0.600 and 1.400 MT." },
+        { status: 400 }
+      );
+    }
+    editedPrimarySpecs = {
+      qty: nextQty,
+      size: body.size?.trim() || primaryBag.size,
+      location: body.location?.trim() || primaryBag.location,
+      kiln: body.kiln?.trim() || primaryBag.kiln,
+      silo: body.silo?.trim() || primaryBag.silo,
+      remarks:
+        typeof body.bagRemarks === "string"
+          ? body.bagRemarks.trim()
+          : primaryBag.remarks,
+    };
+  }
+
+  let latestLot = "";
+  let anyReQc = false;
 
   await prisma.$transaction(async (tx) => {
-    for (const b of bags) {
-      let nextHistory: unknown[] = [];
-      try {
-        nextHistory = JSON.parse(b.qcHistory) as unknown[];
-      } catch {
-        nextHistory = [];
+    for (const b of targetBags) {
+      const isPrimary = primaryBag !== null && b.id === primaryBag.id;
+      const effKiln = isPrimary && editedPrimarySpecs ? editedPrimarySpecs.kiln : b.kiln;
+      const effSize = isPrimary && editedPrimarySpecs ? editedPrimarySpecs.size : b.size;
+      const effSilo = isPrimary && editedPrimarySpecs ? editedPrimarySpecs.silo : b.silo;
+      const effQty = isPrimary && editedPrimarySpecs ? editedPrimarySpecs.qty : b.qty;
+      const effLocation =
+        isPrimary && editedPrimarySpecs ? editedPrimarySpecs.location : b.location;
+      const effRemarks =
+        isPrimary && editedPrimarySpecs ? editedPrimarySpecs.remarks : b.remarks;
+
+      let nextPackingLot = b.packingLot;
+      if (
+        isPrimary &&
+        editedPrimarySpecs &&
+        b.stockSource !== "OPENING_STOCK" &&
+        (effKiln !== b.kiln || effSize !== b.size || effSilo !== b.silo)
+      ) {
+        const suffixMatch = b.packingLot.match(/-([A-Z]\d{3})$/);
+        const base = makePackingLot(
+          {
+            kiln: effKiln,
+            size: effSize,
+            silo: effSilo,
+            packedDate: b.packedDate,
+            shift: b.shift,
+          },
+          1
+        ).replace(/-[A-Z]\d{3}$/, "");
+        nextPackingLot = suffixMatch ? `${base}-${suffixMatch[1]}` : b.packingLot;
       }
-      if (isReQc) {
+
+      const nextHistory = parseHistory(b.qcHistory);
+      const wasReQc = b.reQcRequired;
+      if (wasReQc) {
+        anyReQc = true;
         nextHistory.push({
           quality: b.previousQuality,
           purity: b.previousQcPurity,
@@ -167,32 +262,106 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      await tx.bag.update({
-        where: { id: b.id },
-        data: {
-          quality,
-          qualityApproved: true,
-          qcPurity: purity,
+      if (decision === "approve") {
+        const finalLot =
+          b.stockSource === "OPENING_STOCK"
+            ? makeOpeningStockLot(
+                {
+                  kiln: effKiln,
+                  quality: qualityInput,
+                  size: effSize,
+                  packedDate: b.packedDate,
+                },
+                b.openingGroupSequence || 1
+              )
+            : makeFinalLot({
+                kiln: effKiln,
+                quality: qualityInput,
+                size: effSize,
+                silo: effSilo,
+                packedDate: b.packedDate,
+                shift: b.shift,
+              });
+        latestLot = finalLot;
+
+        nextHistory.push({
+          decision: "APPROVED",
+          quality: qualityInput,
+          purity: parsedPurity,
           qcBy,
           qcDate,
           qcRemarks,
-          qcAttachmentId: body.qcAttachmentId ?? b.qcAttachmentId,
-          lot: finalLot,
-          qcHistory: JSON.stringify(nextHistory),
-          reQcRequired: false,
-          reQcCompletedDate: isReQc ? qcDate : b.reQcCompletedDate,
-          reQcCompletedBy: isReQc ? qcBy : b.reQcCompletedBy,
-          reQcFinalQuality: isReQc ? quality : b.reQcFinalQuality,
-          reQcFinalLot: isReQc ? finalLot : b.reQcFinalLot,
-        },
-      });
+        });
+
+        await tx.bag.update({
+          where: { id: b.id },
+          data: {
+            qty: effQty,
+            size: effSize,
+            location: effLocation,
+            kiln: effKiln,
+            silo: effSilo,
+            remarks: effRemarks,
+            packingLot: nextPackingLot,
+            quality: qualityInput,
+            qualityApproved: true,
+            qcPurity: parsedPurity,
+            qcBy,
+            qcDate,
+            qcRemarks,
+            qcAttachmentId: body.qcAttachmentId ?? b.qcAttachmentId,
+            lot: finalLot,
+            qcHistory: JSON.stringify(nextHistory),
+            reQcRequired: false,
+            reQcCompletedDate: wasReQc ? qcDate : b.reQcCompletedDate,
+            reQcCompletedBy: wasReQc ? qcBy : b.reQcCompletedBy,
+            reQcFinalQuality: wasReQc ? qualityInput : b.reQcFinalQuality,
+            reQcFinalLot: wasReQc ? finalLot : b.reQcFinalLot,
+          },
+        });
+      } else {
+        latestLot = nextPackingLot;
+        nextHistory.push({
+          decision: "REJECTED",
+          quality: QC_REJECTED_LABEL,
+          purity: parsedPurity,
+          qcBy,
+          qcDate,
+          qcRemarks,
+        });
+
+        await tx.bag.update({
+          where: { id: b.id },
+          data: {
+            qty: effQty,
+            size: effSize,
+            location: effLocation,
+            kiln: effKiln,
+            silo: effSilo,
+            remarks: effRemarks,
+            packingLot: nextPackingLot,
+            lot: nextPackingLot,
+            quality: QC_REJECTED_LABEL,
+            qualityApproved: false,
+            qcPurity: parsedPurity,
+            qcBy,
+            qcDate,
+            qcRemarks,
+            qcAttachmentId: body.qcAttachmentId ?? b.qcAttachmentId,
+            qcHistory: JSON.stringify(nextHistory),
+            reQcRequired: false,
+          },
+        });
+      }
     }
   });
 
   return NextResponse.json({
     ok: true,
-    finalLot,
-    updatedCount: bags.length,
-    isReQc,
+    decision,
+    finalLot: latestLot,
+    updatedCount: targetBags.length,
+    bagBarcodeNo: primaryBag?.barcodeNo ?? null,
+    isReQc: anyReQc,
   });
 }

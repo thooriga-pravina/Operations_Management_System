@@ -7,8 +7,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
 import {
   AlertTriangle,
@@ -17,13 +17,18 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  FlaskConical,
   ImageUp,
   LockOpen,
   QrCode,
   ScanLine,
   Search,
 } from "lucide-react";
-import { fmtDateGB } from "@/lib/quicklime";
+import { fmtDateGB, getBagQcDisplay } from "@/lib/quicklime";
+import {
+  createDualCodeReader,
+  decodeCodeFromImageFile,
+} from "@/lib/zx-scanner";
 import { BagLabelModal } from "@/components/BagLabelModal";
 
 export interface TraceableBag {
@@ -213,20 +218,6 @@ export function ScannerClient() {
     };
   }, []);
 
-  function buildReader() {
-    const hints = new Map();
-    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-      BarcodeFormat.QR_CODE,
-      BarcodeFormat.CODE_128,
-      BarcodeFormat.EAN_13,
-      BarcodeFormat.EAN_8,
-      BarcodeFormat.UPC_A,
-      BarcodeFormat.CODE_39,
-    ]);
-    hints.set(DecodeHintType.TRY_HARDER, true);
-    return new BrowserMultiFormatReader(hints);
-  }
-
   async function startCamera(deviceIdOverride?: string) {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -239,7 +230,7 @@ export function ScannerClient() {
     stopCamera();
 
     try {
-      const reader = buildReader();
+      const reader = createDualCodeReader();
       const targetDevice = deviceIdOverride ?? selectedDeviceId;
       const constraints: MediaStreamConstraints = {
         video: targetDevice
@@ -281,17 +272,13 @@ export function ScannerClient() {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
-    const objectUrl = URL.createObjectURL(file);
     try {
-      const reader = buildReader();
-      const result = await reader.decodeFromImageUrl(objectUrl);
-      const text = result.getText();
+      const text = await decodeCodeFromImageFile(file);
       setManualInput(text);
       await resolveCode(text);
     } catch {
       setError("Could not detect a QR code or Code 128 barcode in that image.");
     } finally {
-      URL.revokeObjectURL(objectUrl);
       e.target.value = "";
     }
   }
@@ -511,6 +498,16 @@ export function ScannerClient() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  {!bag.qualityApproved &&
+                    bag.allocationStatus !== "DISPATCHED" && (
+                      <Link
+                        href={`/quality?code=${encodeURIComponent(bag.barcodeNo)}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                      >
+                        <FlaskConical className="h-3.5 w-3.5" />
+                        Lab QC Inspect
+                      </Link>
+                    )}
                   <button
                     type="button"
                     onClick={() => setShowLabel(true)}
@@ -532,20 +529,22 @@ export function ScannerClient() {
 
               {/* Status Rail */}
               <div className="flex flex-wrap gap-2 text-xs">
-                <span
-                  className={`rounded-full border px-3 py-1 font-semibold ${
-                    bag.qualityApproved
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-amber-200 bg-amber-50 text-amber-800"
-                  }`}
-                >
-                  QC:{" "}
-                  {bag.qualityApproved
-                    ? `Approved (${bag.quality})`
-                    : bag.reQcRequired
-                      ? "Re-QC Pending"
-                      : "Pending Lab QC"}
-                </span>
+                {(() => {
+                  const qcInfo = getBagQcDisplay(bag);
+                  return (
+                    <span
+                      className={`rounded-full border px-3 py-1 font-semibold ${
+                        qcInfo.tone === "emerald"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : qcInfo.tone === "rose"
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      QC: {qcInfo.label}
+                    </span>
+                  );
+                })()}
                 <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 font-semibold text-sky-800">
                   Allocation: {bag.allocationStatus}
                 </span>
