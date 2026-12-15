@@ -270,14 +270,14 @@ export function TransferClient({
             </div>
           </div>
 
-          <div className="my-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="my-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter barcode, lot, size..."
-                className="w-56 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs outline-none focus:border-teal-600"
+                className="min-h-[40px] w-full rounded-xl border border-zinc-200 px-3 py-1.5 text-base outline-none focus:border-teal-600 sm:min-h-0 sm:w-56 sm:text-xs"
               />
               <button
                 type="button"
@@ -300,13 +300,48 @@ export function TransferClient({
             <button
               type="button"
               onClick={handleTransfer}
-              className={ui.btnTeal}
+              className={`${ui.btnTeal} w-full sm:w-auto`}
             >
               Relocate ({chosen.length} bags • {chosenQty.toFixed(3)} MT)
             </button>
           </div>
 
-          <div className={ui.tableWrap}>
+          <div className="space-y-2 md:hidden">
+            {visibleBags.map((b) => (
+              <label
+                key={b.id}
+                className="flex cursor-pointer items-start justify-between gap-2.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+              >
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(b.id)}
+                    onChange={(e) => {
+                      const next = new Set(selectedIds);
+                      if (e.target.checked) next.add(b.id);
+                      else next.delete(b.id);
+                      setSelectedIds(next);
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-teal-700"
+                  />
+                  <div>
+                    <div className="font-mono font-bold text-zinc-950">
+                      {b.barcodeNo}
+                    </div>
+                    <div className="text-zinc-600">
+                      {b.size} • {b.quality} ({b.qty.toFixed(3)} MT)
+                    </div>
+                    <div className="font-mono text-[11px] text-zinc-400">
+                      {b.lot} • {fmtDateGB(b.packedDate)}
+                    </div>
+                  </div>
+                </div>
+                <StatusBadge tone="zinc">{b.location}</StatusBadge>
+              </label>
+            ))}
+          </div>
+
+          <div className={`hidden md:block ${ui.tableWrap}`}>
             <table className="w-full min-w-[750px] text-left">
               <thead className={ui.thead}>
                 <tr>

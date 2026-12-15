@@ -295,7 +295,49 @@ export function DispatchQcClient({
       </SurfaceCard>
 
       <SurfaceCard title="Gate Inspection History">
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {history.map((r) => (
+            <div
+              key={r.id}
+              className="space-y-1.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-mono font-bold text-zinc-950">
+                    {r.vehicle}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {fmtDateGB(r.dispatchDate)} • {r.customer}
+                  </div>
+                </div>
+                <StatusBadge
+                  tone={r.qcStatus === "Approved" ? "emerald" : "rose"}
+                >
+                  {r.qcStatus}
+                </StatusBadge>
+              </div>
+              <div className="text-zinc-700">
+                {r.sizeMix} • {r.bagsCount} bags ({r.packingTotalQty.toFixed(3)}{" "}
+                MT)
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                <span>
+                  {r.dispatchQcBy} • {fmtDateGB(r.dispatchQcDate)}
+                </span>
+                {r.certificate && (
+                  <a
+                    href={`/api/attachments/${r.certificate.id}`}
+                    className="font-semibold text-teal-700 hover:underline"
+                  >
+                    {r.certificate.fileName}
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[920px] text-left">
             <thead className={ui.thead}>
               <tr>

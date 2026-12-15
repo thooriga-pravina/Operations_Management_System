@@ -203,7 +203,7 @@ export function DispatchPlanClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-5">
         <KpiCard
           label="Planned Volume"
           value={`${totalPlan.toFixed(3)} MT`}
@@ -239,7 +239,104 @@ export function DispatchPlanClient({
         title="Schedule vs. Execution Grid"
         subtitle="Past-due shortfalls prompt operational miss reasons for review"
       >
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {rows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+              No dispatch plans found for this timeframe.
+            </div>
+          ) : (
+            rows.map((r) => {
+              const needsReason = r.date < today && r.actual + 1e-9 < r.qty;
+              const tone =
+                r.status === "ACHIEVED"
+                  ? "emerald"
+                  : r.status === "NOT DISPATCHED" ||
+                      r.status === "SHORT DISPATCHED"
+                    ? "rose"
+                    : "sky";
+              return (
+                <div
+                  key={r.id}
+                  className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-zinc-950">
+                        {r.customer}
+                      </div>
+                      <div className="font-mono text-[11px] text-zinc-500">
+                        {r.poNumber} • {fmtDateGB(r.date)}
+                      </div>
+                    </div>
+                    <StatusBadge tone={tone}>{r.status}</StatusBadge>
+                  </div>
+                  <div className="text-zinc-600">
+                    {r.size} • {r.quality}
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between font-mono text-[11px]">
+                      <span>
+                        {r.actual.toFixed(2)} / {r.qty.toFixed(2)} MT
+                      </span>
+                      <span className="font-semibold">
+                        {r.achievement.toFixed(1)}%
+                      </span>
+                    </div>
+                    <ProgressBar
+                      pct={r.achievement}
+                      tone={r.achievement >= 100 ? "emerald" : "teal"}
+                    />
+                  </div>
+                  {needsReason && (
+                    <div className="space-y-1.5 pt-1">
+                      <select
+                        value={r.missReason}
+                        onChange={(e) =>
+                          void updateMissReason(r.id, e.target.value)
+                        }
+                        className={ui.select}
+                      >
+                        <option value="">Select miss reason...</option>
+                        {DISPATCH_MISS_REASONS.map((reason) => (
+                          <option key={reason} value={reason}>
+                            {reason}
+                          </option>
+                        ))}
+                      </select>
+                      {r.missReason === "Other" && (
+                        <input
+                          type="text"
+                          defaultValue={r.missReasonRemarks}
+                          placeholder="Enter details"
+                          onBlur={(e) =>
+                            void updateMissReason(
+                              r.id,
+                              undefined,
+                              e.target.value
+                            )
+                          }
+                          className={ui.input}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <div className="flex justify-end border-t border-zinc-200/70 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => deletePlan(r.id)}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[1050px] text-left">
             <thead className={ui.thead}>
               <tr>

@@ -111,68 +111,70 @@ export function LogsClient({
         title="Scan Activity Logs"
         description="Real-time audit ledger separating external customer QR scans from internal plant Code 128 and QR traceability lookups."
         actions={
-          <>
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-52">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter barcode or hash..."
-                className="w-48 rounded-xl border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-xs outline-none focus:border-teal-600"
+                className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-base outline-none focus:border-teal-600 sm:min-h-0 sm:text-xs"
               />
             </div>
 
-            <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs">
-              {(
-                [
-                  ["all", "All Viewers"],
-                  ["public", "Customers"],
-                  ["staff", "Staff"],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setRoleFilter(val)}
-                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                    roleFilter === val
-                      ? "bg-teal-700 text-white"
-                      : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <div className="flex flex-wrap gap-2">
+              <div className="inline-flex flex-1 rounded-xl border border-zinc-200 bg-white p-1 text-xs sm:flex-none">
+                {(
+                  [
+                    ["all", "All Viewers"],
+                    ["public", "Customers"],
+                    ["staff", "Staff"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setRoleFilter(val)}
+                    className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition sm:flex-none sm:py-1 ${
+                      roleFilter === val
+                        ? "bg-teal-700 text-white"
+                        : "text-zinc-600 hover:text-zinc-950"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-            <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs">
-              {(
-                [
-                  ["all", "All Codes"],
-                  ["qr", "QR"],
-                  ["barcode", "Barcode"],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => setTypeFilter(val)}
-                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                    typeFilter === val
-                      ? "bg-zinc-900 text-white"
-                      : "text-zinc-600 hover:text-zinc-950"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              <div className="inline-flex flex-1 rounded-xl border border-zinc-200 bg-white p-1 text-xs sm:flex-none">
+                {(
+                  [
+                    ["all", "All Codes"],
+                    ["qr", "QR"],
+                    ["barcode", "Barcode"],
+                  ] as const
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setTypeFilter(val)}
+                    className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 font-semibold transition sm:flex-none sm:py-1 ${
+                      typeFilter === val
+                        ? "bg-zinc-900 text-white"
+                        : "text-zinc-600 hover:text-zinc-950"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </>
+          </div>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Total Logged Scans"
           value={stats.totalScans}
@@ -220,8 +222,64 @@ export function LogsClient({
           </p>
         </div>
       ) : (
-        <div className={ui.tableWrap}>
-          <table className="w-full text-left text-xs">
+        <>
+          <div className="space-y-2.5 md:hidden">
+            {filtered.map((row) => (
+              <div
+                key={row.id}
+                className="space-y-2 rounded-2xl border border-zinc-200/85 bg-white p-3.5 text-xs shadow-2xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {row.barcodeNo ? (
+                      <Link
+                        href={`/scanner?code=${encodeURIComponent(row.barcodeNo)}`}
+                        className="font-mono text-sm font-bold text-teal-700 hover:underline"
+                      >
+                        {row.barcodeNo}
+                      </Link>
+                    ) : (
+                      <span className="font-mono font-bold text-zinc-400">
+                        -
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+                      {row.codeType.toUpperCase()}
+                    </span>
+                    {(publicIpCountByBag.get(row.barcodeNo) ?? 0) >= 3 && (
+                      <StatusBadge tone="rose">
+                        <ShieldAlert className="mr-1 h-3 w-3" />
+                        Multi-IP
+                      </StatusBadge>
+                    )}
+                  </div>
+                  {row.viewerRole === "staff" ? (
+                    <StatusBadge tone="emerald">
+                      <ShieldCheck className="mr-1 h-3 w-3" />
+                      Staff
+                    </StatusBadge>
+                  ) : (
+                    <StatusBadge tone="amber">
+                      <EyeOff className="mr-1 h-3 w-3" />
+                      Outsider
+                    </StatusBadge>
+                  )}
+                </div>
+                <div className="text-zinc-700">
+                  {row.viewerRole === "staff"
+                    ? `Full Traceability (${row.userName || "Staff"})`
+                    : `${row.servedMode || "public"}${row.servedImageLabel ? ` • ${row.servedImageLabel}` : ""}`}
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-1.5 font-mono text-[10px] text-zinc-400">
+                  <span>{new Date(row.scannedAt).toLocaleString()}</span>
+                  {row.ipHash && <span>#{row.ipHash}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className={`hidden md:block ${ui.tableWrap}`}>
+            <table className="w-full text-left text-xs">
             <thead className={ui.thead}>
               <tr>
                 <th className={ui.th}>Timestamp</th>
@@ -294,7 +352,8 @@ export function LogsClient({
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

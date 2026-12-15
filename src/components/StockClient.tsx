@@ -115,16 +115,16 @@ export function StockClient({
                 );
               }
             }}
-            className="flex gap-2"
+            className="flex w-full gap-2 sm:w-auto"
           >
             <input
               type="text"
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
               placeholder="Trace barcode (e.g. 00004)..."
-              className="w-56 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-mono text-xs outline-none focus:border-teal-600"
+              className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-mono text-base outline-none focus:border-teal-600 sm:min-h-0 sm:w-56 sm:text-xs"
             />
-            <button type="submit" className={ui.btnTeal}>
+            <button type="submit" className={`${ui.btnTeal} shrink-0`}>
               <ScanLine className="h-3.5 w-3.5" />
               Trace Bag
             </button>
@@ -132,7 +132,7 @@ export function StockClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Available Bags"
           value={summary.totalAvailable}
@@ -173,17 +173,17 @@ export function StockClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter barcode, lot, size, location..."
-            className="w-64 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-xs outline-none focus:border-teal-600 focus:bg-white"
+            className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-base outline-none focus:border-teal-600 focus:bg-white sm:min-h-0 sm:w-64 sm:text-xs"
           />
         }
       >
-        <div className="mb-4 flex flex-wrap gap-1.5">
+        <div className="no-scrollbar mb-4 flex flex-nowrap gap-1.5 overflow-x-auto sm:flex-wrap">
           {SHELF_FILTERS.map((sf) => (
             <button
               key={sf.value || "ALL"}
               type="button"
               onClick={() => setStatusFilter(sf.value)}
-              className={`rounded-xl border px-3 py-1 text-[11px] font-semibold transition ${
+              className={`shrink-0 whitespace-nowrap rounded-xl border px-3 py-1.5 text-[11px] font-semibold transition sm:py-1 ${
                 statusFilter === sf.value
                   ? "border-zinc-900 bg-zinc-900 text-white"
                   : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950"
@@ -194,7 +194,71 @@ export function StockClient({
           ))}
         </div>
 
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {filtered.map((b) => {
+            const shelfTone =
+              b.shelf.cls === "safe"
+                ? "emerald"
+                : b.shelf.cls === "expired" || b.shelf.cls === "dead"
+                  ? "rose"
+                  : "amber";
+            return (
+              <div
+                key={b.id}
+                className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono text-sm font-bold text-zinc-950">
+                      {b.barcodeNo}
+                    </div>
+                    <div className="font-mono text-[11px] text-zinc-500">
+                      {b.lot} • {fmtDateGB(b.packedDate)}
+                    </div>
+                  </div>
+                  <StatusBadge tone={shelfTone}>
+                    <Clock className="mr-1 h-3 w-3" />
+                    {b.shelf.text}{" "}
+                    {b.shelf.days != null ? `(${b.shelf.days}d)` : ""}
+                  </StatusBadge>
+                </div>
+                <div className="text-zinc-700">
+                  {b.size} • <span className="font-mono">{b.qty.toFixed(3)} MT</span>{" "}
+                  • {b.location} ({b.kiln})
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
+                  <StatusBadge tone={b.qualityApproved ? "teal" : "amber"}>
+                    {b.qualityApproved
+                      ? b.quality
+                      : b.reQcRequired
+                        ? "Re-QC Pending"
+                        : "Pending QC"}
+                  </StatusBadge>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLabelBag({
+                        barcodeNo: b.barcodeNo,
+                        qrToken: b.qrToken,
+                        manufacturingDate: b.manufacturingDate,
+                        packedDate: b.packedDate,
+                        size: b.size,
+                        qty: b.qty,
+                        quality: b.quality,
+                        qualityApproved: b.qualityApproved,
+                      })
+                    }
+                    className="inline-flex min-h-[34px] items-center rounded-xl border border-zinc-200 bg-white px-3 py-1 text-[11px] font-semibold text-zinc-700"
+                  >
+                    Label
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[1000px] text-left">
             <thead className={ui.thead}>
               <tr>

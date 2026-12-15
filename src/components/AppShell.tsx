@@ -429,14 +429,15 @@ export function AppShell({ user, children }: AppShellProps) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
-            className="fixed inset-0 bg-zinc-950/40"
+            className="fixed inset-0 bg-zinc-950/45 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 h-full w-68">
+          <div className="relative z-10 h-full w-[82vw] max-w-[300px]">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-3 z-20 rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-600"
+              aria-label="Close navigation menu"
+              className="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 shadow-xs"
             >
               <X className="h-4 w-4" />
             </button>
@@ -452,58 +453,87 @@ export function AppShell({ user, children }: AppShellProps) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur sm:px-6 print:hidden">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="rounded-xl border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50 lg:hidden"
-              aria-label="Open menu"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <div className="hidden items-center gap-2 text-xs sm:flex">
-              <span className="font-medium text-zinc-400">
-                {activeHub ? activeHub.name : "Workspace"}
-              </span>
-              <span className="text-zinc-300">/</span>
-              <span className="font-semibold text-zinc-900">
-                {currentItem?.label ?? "Operations"}
-              </span>
-            </div>
-          </div>
+        <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 px-3 py-2.5 backdrop-blur sm:px-6 sm:py-0 print:hidden">
+          <div className="flex flex-col gap-2 sm:h-14 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileOpen(true)}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 lg:hidden"
+                  aria-label="Open menu"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+                <div className="min-w-0 sm:hidden">
+                  <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                    {activeHub ? activeHub.name : "EasternBulk Ops"}
+                  </div>
+                  <div className="truncate text-sm font-bold text-zinc-950">
+                    {currentItem?.label ?? "Operations"}
+                  </div>
+                </div>
+                <div className="hidden items-center gap-2 text-xs sm:flex">
+                  <span className="font-medium text-zinc-400">
+                    {activeHub ? activeHub.name : "Workspace"}
+                  </span>
+                  <span className="text-zinc-300">/</span>
+                  <span className="font-semibold text-zinc-900">
+                    {currentItem?.label ?? "Operations"}
+                  </span>
+                </div>
+              </div>
 
-          <div className="flex flex-1 items-center justify-end gap-2.5 sm:max-w-lg">
-            <form onSubmit={handleQuickSearch} className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-              <input
-                type="text"
-                value={quickCode}
-                onChange={(e) => setQuickCode(e.target.value)}
-                placeholder="Jump to Bag ID (e.g. 00001) or QR token..."
-                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/15"
-              />
-            </form>
-            <Link
-              href="/barcodes"
-              className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:inline-flex"
-            >
-              <QrCode className="h-3.5 w-3.5 text-teal-700" />
-              <span>QR Studio</span>
-            </Link>
-            <Link
-              href="/scanner"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
-            >
-              <ScanLine className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Scan Bag</span>
-            </Link>
+              <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                <Link
+                  href="/barcodes"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-teal-700" />
+                  <span>Studio</span>
+                </Link>
+                <Link
+                  href="/scanner"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white shadow-xs"
+                >
+                  <ScanLine className="h-3.5 w-3.5" />
+                  <span>Scan</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-1 items-center justify-end gap-2.5 sm:max-w-lg">
+              <form onSubmit={handleQuickSearch} className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  value={quickCode}
+                  onChange={(e) => setQuickCode(e.target.value)}
+                  placeholder="Jump to Bag ID (e.g. 00001) or QR token..."
+                  className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pl-8 pr-3 text-base text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/15 sm:min-h-0 sm:text-xs"
+                />
+              </form>
+              <Link
+                href="/barcodes"
+                className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:inline-flex"
+              >
+                <QrCode className="h-3.5 w-3.5 text-teal-700" />
+                <span>QR Studio</span>
+              </Link>
+              <Link
+                href="/scanner"
+                className="hidden shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 sm:inline-flex"
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+                <span>Scan Bag</span>
+              </Link>
+            </div>
           </div>
         </header>
 
         {visibleHubTabs.length > 1 && (
-          <div className="border-b border-zinc-200/70 bg-white/60 px-4 py-2 sm:px-6 lg:px-8 print:hidden">
-            <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-1.5">
+          <div className="border-b border-zinc-200/70 bg-white/75 px-3 py-2 sm:px-6 lg:px-8 print:hidden">
+            <div className="no-scrollbar mx-auto flex max-w-[1440px] flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap">
               {visibleHubTabs.map((t) => {
                 const isActive =
                   pathname === t.href || pathname.startsWith(`${t.href}/`);
@@ -511,7 +541,7 @@ export function AppShell({ user, children }: AppShellProps) {
                   <Link
                     key={t.href}
                     href={t.href}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                       isActive
                         ? "bg-zinc-900 text-white"
                         : "bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
@@ -525,9 +555,65 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
           {children}
         </main>
+
+        {/* Thumb-friendly Bottom Quick Navigation Bar on Mobile / Tablet */}
+        <nav
+          aria-label="Mobile quick navigation"
+          className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/90 bg-white/95 backdrop-blur lg:hidden print:hidden"
+        >
+          <div className="grid grid-cols-5">
+            {SIMPLE_NAV.slice(0, 4).map((item) => {
+              const Icon = item.icon;
+              const active = item.match.some(
+                (m) => pathname === m || pathname.startsWith(`${m}/`)
+              );
+              const shortLabel =
+                item.href === "/dashboard"
+                  ? "Home"
+                  : item.href === "/barcodes"
+                    ? "QR Studio"
+                    : item.href === "/packing"
+                      ? "Pack / QC"
+                      : "Dispatch";
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition ${
+                    active ? "text-teal-700" : "text-zinc-500 hover:text-zinc-900"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 ${active ? "text-teal-700" : "text-zinc-400"}`}
+                  />
+                  <span className="truncate">{shortLabel}</span>
+                </Link>
+              );
+            })}
+            <Link
+              href="/scanner"
+              className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition ${
+                pathname.startsWith("/scanner")
+                  ? "text-teal-700"
+                  : "text-zinc-500 hover:text-zinc-900"
+              }`}
+            >
+              <span
+                className={`flex h-6 w-9 items-center justify-center rounded-full ${
+                  pathname.startsWith("/scanner")
+                    ? "bg-teal-700 text-white"
+                    : "bg-teal-50 text-teal-700"
+                }`}
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+              </span>
+              <span>Scan</span>
+            </Link>
+          </div>
+        </nav>
       </div>
     </div>
   );

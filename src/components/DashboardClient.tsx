@@ -490,13 +490,13 @@ export function DashboardClient({
   }, [data.poSupplyRows, poFilter]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Command Center"
         title={periodLabel}
         description={`Period throughput & FIFO closing stock as on ${fmtDateGB(data.to)}. Opening-stock migration is counted in closing inventory and aging checks.`}
         actions={
-          <>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
               {(["date", "month"] as const).map((m) => (
                 <button
@@ -506,7 +506,7 @@ export function DashboardClient({
                     setMode(m);
                     void refresh(m, selectedDate, selectedMonth);
                   }}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                  className={`flex-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:flex-none sm:px-3 sm:py-1 ${
                     mode === m
                       ? "bg-zinc-900 text-white"
                       : "text-zinc-600 hover:text-zinc-950"
@@ -526,7 +526,7 @@ export function DashboardClient({
                   setSelectedDate(v);
                   void refresh("date", v, selectedMonth);
                 }}
-                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-teal-600"
+                className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-medium text-zinc-800 outline-none focus:border-teal-600 sm:min-h-0 sm:w-auto sm:px-3 sm:text-xs"
               />
             ) : (
               <input
@@ -537,7 +537,7 @@ export function DashboardClient({
                   setSelectedMonth(v);
                   void refresh("month", selectedDate, v);
                 }}
-                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 outline-none focus:border-teal-600"
+                className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-medium text-zinc-800 outline-none focus:border-teal-600 sm:min-h-0 sm:w-auto sm:px-3 sm:text-xs"
               />
             )}
 
@@ -549,7 +549,7 @@ export function DashboardClient({
               <ScanLine className="h-3.5 w-3.5" />
               Scan Code
             </Link>
-          </>
+          </div>
         }
       />
 
@@ -629,7 +629,7 @@ export function DashboardClient({
       />
 
       {/* Top KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <KpiCard
           label="Packed Volume (Period)"
           value={`${data.packedQty.toFixed(3)} MT`}
@@ -904,8 +904,91 @@ export function DashboardClient({
             No purchase orders match the current filter.
           </div>
         ) : (
-          <div className={ui.tableWrap}>
-            <table className="w-full min-w-[960px] text-left">
+          <>
+            <div className="space-y-3 md:hidden">
+              {filteredPOs.map((po) => {
+                const pctDone = po.qty > 0 ? (po.approved / po.qty) * 100 : 0;
+                const tone =
+                  po.status === "Completed"
+                    ? "emerald"
+                    : po.status === "Partially Supplied"
+                      ? "amber"
+                      : po.status === "Cancelled"
+                        ? "rose"
+                        : "sky";
+                return (
+                  <div
+                    key={po.id}
+                    className="space-y-2.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-bold text-zinc-950">
+                          <span>{po.poNumber}</span>
+                          {po.revCount > 0 && (
+                            <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                              Rev {po.revCount}
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-xs font-medium text-zinc-700">
+                          {po.customerName}
+                        </div>
+                      </div>
+                      <StatusBadge tone={tone}>{po.status}</StatusBadge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                      <span>
+                        {po.size} • {po.quality}
+                      </span>
+                      <span>Due: {fmtDateGB(po.dueDate)}</span>
+                    </div>
+
+                    <div>
+                      <div className="mb-1 flex justify-between font-mono text-[11px]">
+                        <span className="font-semibold text-zinc-900">
+                          {po.approved.toFixed(2)} / {po.qty.toFixed(2)} MT
+                        </span>
+                        <span className="text-zinc-500">
+                          {Math.round(pctDone)}%
+                        </span>
+                      </div>
+                      <ProgressBar
+                        pct={pctDone}
+                        tone={po.status === "Completed" ? "emerald" : "teal"}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2 text-xs">
+                      <div>
+                        <span className="font-mono font-semibold text-zinc-900">
+                          Bal: {po.balance.toFixed(3)} MT
+                        </span>
+                        {po.pending > 0 && (
+                          <span className="ml-2 font-mono text-[11px] text-amber-700">
+                            Pending: {po.pending.toFixed(3)}
+                          </span>
+                        )}
+                      </div>
+                      {po.status !== "Completed" &&
+                        po.status !== "Cancelled" && (
+                          <Link
+                            href={`/dispatch?poId=${encodeURIComponent(po.id)}`}
+                            className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-100"
+                          >
+                            Load Truck
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className={`hidden md:block ${ui.tableWrap}`}>
+              <table className="w-full min-w-[960px] text-left">
               <thead className={ui.thead}>
                 <tr>
                   <th className={ui.th}>PO Number &amp; Customer</th>
@@ -1000,17 +1083,18 @@ export function DashboardClient({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </SurfaceCard>
 
       {/* Expired Stock Modal */}
       {expiredModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-[1px]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-2.5 backdrop-blur-[1px] sm:p-4">
           <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 sm:px-6 sm:py-4">
               <div>
-                <h2 className="text-base font-bold text-zinc-950">
+                <h2 className="text-sm font-bold text-zinc-950 sm:text-base">
                   Expired Stock Audit — As on {fmtDateGB(data.to)}
                 </h2>
                 <p className="text-xs text-zinc-500">
@@ -1018,7 +1102,7 @@ export function DashboardClient({
                   window
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={exportExpiredCsv}
@@ -1046,14 +1130,62 @@ export function DashboardClient({
               </div>
             </div>
 
-            <div className="overflow-auto p-6">
+            <div className="overflow-auto p-4 sm:p-6">
               {data.expiredBags.length === 0 ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
                   No expired stock is on hand as on the selected date.
                 </div>
               ) : (
-                <div className={ui.tableWrap}>
-                  <table className="w-full min-w-[1050px] text-left">
+                <>
+                  <div className="space-y-2.5 md:hidden">
+                    {data.expiredBags.map((b) => (
+                      <div
+                        key={b.id}
+                        className="space-y-2 rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-sm font-bold text-zinc-950">
+                            {b.barcodeNo}
+                          </span>
+                          <StatusBadge tone="rose">
+                            +{b.daysExpired}d over
+                          </StatusBadge>
+                        </div>
+                        <div className="text-zinc-600">
+                          {b.kiln} • {b.size} • {b.qty.toFixed(3)} MT •{" "}
+                          {b.location}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span className="font-mono text-[11px] text-zinc-500">
+                            Lot: {b.lot}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLabelBag({
+                                barcodeNo: b.barcodeNo,
+                                qrToken: b.qrToken,
+                                manufacturingDate: b.packedDate,
+                                packedDate: b.packedDate,
+                                size: b.size,
+                                qty: b.qty,
+                                quality: b.quality,
+                                qualityApproved:
+                                  b.quality === "High Purity" ||
+                                  b.quality === "Low Purity",
+                              })
+                            }
+                            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700"
+                          >
+                            <QrCode className="h-3 w-3" />
+                            Label
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className={`hidden md:block ${ui.tableWrap}`}>
+                    <table className="w-full min-w-[1050px] text-left">
                     <thead className={ui.thead}>
                       <tr>
                         <th className={ui.th}>Barcode</th>
@@ -1119,7 +1251,8 @@ export function DashboardClient({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           </div>

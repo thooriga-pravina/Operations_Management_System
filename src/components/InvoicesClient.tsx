@@ -110,15 +110,15 @@ export function InvoicesClient({
         title="Invoice Traceability Ledger"
         description="Filter shipments by Invoice, PO Number, or Customer to trace every delivered bag back to its manufacturing lot and lab CaO test."
         actions={
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative flex-1 sm:w-72 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search Invoice, PO, Customer..."
-                className="w-72 rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-xs outline-none focus:border-teal-600"
+                className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-white py-1.5 pl-8 pr-3 text-base outline-none focus:border-teal-600 sm:min-h-0 sm:text-xs"
               />
             </div>
             {search && (
@@ -217,7 +217,59 @@ export function InvoicesClient({
       </div>
 
       <SurfaceCard title="Dispatched Invoices" subtitle="Select any invoice row to drill down into bag-level genealogy">
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {filtered.map((r) => (
+            <div
+              key={r.id}
+              className={`space-y-2 rounded-2xl border p-3.5 text-xs ${
+                r.id === selected?.id
+                  ? "border-teal-300 bg-teal-50/40"
+                  : "border-zinc-200/85 bg-zinc-50/50"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 font-mono font-bold text-zinc-950">
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-teal-700" />
+                    {r.invoice || "-"}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {r.customer} • PO {r.poNumber}
+                  </div>
+                </div>
+                <StatusBadge
+                  tone={
+                    r.status === "Approved"
+                      ? "emerald"
+                      : r.status === "Rejected"
+                        ? "rose"
+                        : "amber"
+                  }
+                >
+                  {r.status}
+                </StatusBadge>
+              </div>
+              <div className="text-zinc-600">
+                {r.vehicle} • {fmtDateGB(r.dispatchDate)} • {r.sizeMix} (
+                {r.bagsCount} bags)
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
+                <span className="font-mono font-bold text-zinc-900">
+                  {r.qty.toFixed(3)} MT
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(r.id)}
+                  className={r.id === selected?.id ? ui.btnTeal : ui.btnSecondary}
+                >
+                  {r.id === selected?.id ? "Inspecting" : "Inspect Bags"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[900px] text-left">
             <thead className={ui.thead}>
               <tr>
@@ -309,7 +361,32 @@ export function InvoicesClient({
             )
           }
         >
-          <div className={ui.tableWrap}>
+          <div className="space-y-2 md:hidden">
+            {selected.bagRows.map((b) => (
+              <div
+                key={b.barcodeNo}
+                className="space-y-1.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-zinc-950">
+                    {b.barcodeNo}
+                  </span>
+                  <StatusBadge tone="emerald">
+                    {b.quality}
+                    {b.qcPurity != null ? ` • ${b.qcPurity}%` : ""}
+                  </StatusBadge>
+                </div>
+                <div className="text-zinc-700">
+                  {b.size} • {b.qty.toFixed(3)} MT • {b.batchNo} (
+                  {fmtDateGB(b.packedDate)})
+                </div>
+                <div className="font-mono text-[11px] text-zinc-500">
+                  Lot: {b.finalLot}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className={`hidden md:block ${ui.tableWrap}`}>
             <table className="w-full min-w-[1000px] text-left">
               <thead className={ui.thead}>
                 <tr>

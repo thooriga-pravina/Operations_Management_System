@@ -297,13 +297,13 @@ export function ScannerClient() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-700">
             Internal Verification Cockpit
           </div>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-zinc-950">
+          <h1 className="mt-0.5 text-xl font-bold tracking-tight text-zinc-950 sm:text-2xl">
             Dual QR &amp; Code 128 Scanner
           </h1>
           <p className="mt-1 text-xs text-zinc-500">
@@ -337,12 +337,12 @@ export function ScannerClient() {
         {/* Left: Capture Deck */}
         <div className="space-y-4 lg:col-span-5">
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 text-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
               <div className="flex items-center gap-2 text-xs font-semibold">
                 <ScanLine className="h-4 w-4 text-teal-400" />
                 <span>Optical Viewfinder</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {devices.length > 1 && (
                   <select
                     value={selectedDeviceId}
@@ -351,7 +351,7 @@ export function ScannerClient() {
                       setSelectedDeviceId(nextId);
                       if (cameraActive) void startCamera(nextId);
                     }}
-                    className="rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-200"
+                    className="max-w-[135px] rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs text-zinc-200 sm:max-w-none"
                   >
                     <option value="">Auto Camera</option>
                     {devices.map((d, i) => (
@@ -419,7 +419,7 @@ export function ScannerClient() {
             </div>
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -436,12 +436,12 @@ export function ScannerClient() {
                   value={manualInput}
                   onChange={(e) => setManualInput(e.target.value)}
                   placeholder="Enter 00001 or /q/<token>"
-                  className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 font-mono text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-zinc-200 px-3 py-2 font-mono text-base outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 sm:min-h-0 sm:text-sm"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+                  className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white hover:bg-zinc-800 sm:min-h-0 sm:px-4"
                 >
                   <Search className="h-3.5 w-3.5" />
                   {loading ? "..." : "Lookup"}
@@ -457,7 +457,7 @@ export function ScannerClient() {
                       setManualInput(code);
                       void resolveCode(code);
                     }}
-                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono font-semibold text-zinc-700 hover:border-teal-400 hover:text-teal-800"
+                    className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-mono font-semibold text-zinc-700 hover:border-teal-400 hover:text-teal-800"
                   >
                     {code}
                   </button>
@@ -492,7 +492,7 @@ export function ScannerClient() {
           )}
 
           {bag ? (
-            <div className="space-y-5 rounded-2xl border border-zinc-200/85 bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">

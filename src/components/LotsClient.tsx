@@ -103,7 +103,7 @@ export function LotsClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Active Lots"
           value={rows.length}
@@ -131,7 +131,60 @@ export function LotsClient({
       </div>
 
       <SurfaceCard title="Lot Genealogy & Depletion">
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {rows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+              No production lots found in this timeframe.
+            </div>
+          ) : (
+            rows.map((r) => {
+              const pct =
+                r.packedQty > 0 ? (r.dispatchedQty / r.packedQty) * 100 : 0;
+              const tone =
+                r.status.toLowerCase().includes("complete") ||
+                r.status.toLowerCase().includes("full")
+                  ? "emerald"
+                  : r.availableBags === r.packedBags
+                    ? "sky"
+                    : "amber";
+              return (
+                <div
+                  key={r.lot}
+                  className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-bold text-zinc-950">
+                        {r.lot}
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        {fmtDateGB(r.packedDate)} • {r.packedBags} bags (
+                        {r.packedQty.toFixed(3)} MT)
+                      </div>
+                    </div>
+                    <StatusBadge tone={tone}>{r.status}</StatusBadge>
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between font-mono text-[11px]">
+                      <span>
+                        Dispatched: {r.dispatchedBags} ({r.dispatchedQty.toFixed(2)}{" "}
+                        MT)
+                      </span>
+                      <span className="text-zinc-500">{Math.round(pct)}%</span>
+                    </div>
+                    <ProgressBar pct={pct} tone="teal" />
+                  </div>
+                  <div className="font-mono text-[11px] font-semibold text-teal-800">
+                    On-Hand: {r.availableBags} bags • {r.availableQty.toFixed(3)}{" "}
+                    MT
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[900px] text-left">
             <thead className={ui.thead}>
               <tr>

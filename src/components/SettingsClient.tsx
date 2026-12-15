@@ -175,7 +175,7 @@ export function SettingsClient({
         title="Masters & Workspace Settings"
         description="Configure plant kilns, sizes, aging rules, public customer QR defaults, operators, and transporters."
         actions={
-          <div className="inline-flex flex-wrap rounded-xl border border-zinc-200 bg-white p-1">
+          <div className="no-scrollbar flex w-full overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 sm:inline-flex sm:w-auto">
             {(
               [
                 ["plant", "Plant & Aging"],
@@ -188,7 +188,7 @@ export function SettingsClient({
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   tab === k
                     ? "bg-zinc-900 text-white"
                     : "text-zinc-600 hover:text-zinc-950"

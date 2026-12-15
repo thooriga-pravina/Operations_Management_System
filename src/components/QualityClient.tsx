@@ -443,11 +443,11 @@ export function QualityClient({
         title="Quality Release Ledger"
         subtitle="Audit approved laboratory lots and dispatch-rejected stock cleared via Re-QC"
         action={
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+          <div className="no-scrollbar flex w-full overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-50 p-1 sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => setHistoryTab("approved")}
-              className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold sm:flex-none sm:py-1 ${
                 historyTab === "approved"
                   ? "bg-white text-zinc-950 shadow-2xs"
                   : "text-zinc-500"
@@ -458,7 +458,7 @@ export function QualityClient({
             <button
               type="button"
               onClick={() => setHistoryTab("reqc")}
-              className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold sm:flex-none sm:py-1 ${
                 historyTab === "reqc"
                   ? "bg-white text-zinc-950 shadow-2xs"
                   : "text-zinc-500"
@@ -470,8 +470,49 @@ export function QualityClient({
         }
       >
         {historyTab === "approved" ? (
-          <div className={ui.tableWrap}>
-            <table className="w-full min-w-[920px] text-left">
+          <>
+            <div className="space-y-2.5 md:hidden">
+              {approved.map((x) => (
+                <div
+                  key={x.batchId}
+                  className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono font-bold text-zinc-950">
+                        {x.first.lot}
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        {fmtDateGB(x.first.packedDate)} • {x.first.shift} /{" "}
+                        {x.first.kiln}
+                      </div>
+                    </div>
+                    <StatusBadge tone="emerald">
+                      {x.first.quality}
+                      {x.first.qcPurity != null ? ` (${x.first.qcPurity}%)` : ""}
+                    </StatusBadge>
+                  </div>
+                  <div className="text-zinc-700">
+                    {x.first.size} • {x.bagsCount} bags ({x.qty.toFixed(3)} MT)
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                    <span>
+                      QC: {x.first.qcBy} • {fmtDateGB(x.first.qcDate)}
+                    </span>
+                    {x.attachment && (
+                      <a
+                        href={`/api/attachments/${x.attachment.id}`}
+                        className="font-semibold text-teal-700 hover:underline"
+                      >
+                        {x.attachment.fileName}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={`hidden md:block ${ui.tableWrap}`}>
+              <table className="w-full min-w-[920px] text-left">
               <thead className={ui.thead}>
                 <tr>
                   <th className={ui.th}>Final Lot</th>
@@ -525,10 +566,37 @@ export function QualityClient({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         ) : (
-          <div className={ui.tableWrap}>
-            <table className="w-full min-w-[850px] text-left">
+          <>
+            <div className="space-y-2.5 md:hidden">
+              {reQc.map((b) => (
+                <div
+                  key={b.id}
+                  className="space-y-1.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-zinc-950">
+                      {b.barcodeNo}
+                    </span>
+                    <StatusBadge tone="teal">{b.quality}</StatusBadge>
+                  </div>
+                  <div className="text-zinc-700">
+                    {b.size} • {b.qty.toFixed(3)} MT • {b.location}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="font-mono">{b.lot}</span>
+                    <span>
+                      {b.qcPurity != null ? `${b.qcPurity}% • ` : ""}
+                      {fmtDateGB(b.reQcCompletedDate)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={`hidden md:block ${ui.tableWrap}`}>
+              <table className="w-full min-w-[850px] text-left">
               <thead className={ui.thead}>
                 <tr>
                   <th className={ui.th}>Barcode</th>
@@ -562,7 +630,8 @@ export function QualityClient({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </SurfaceCard>
     </div>

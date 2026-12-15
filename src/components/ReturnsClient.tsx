@@ -193,7 +193,7 @@ export function ReturnsClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
         <KpiCard
           label="Eligible Approved Dispatches"
           value={eligible.length}
@@ -211,7 +211,51 @@ export function ReturnsClient({
       <AlertBanner type="success" message={notice} />
 
       <SurfaceCard title="Return & Disposition Register">
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {returns.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+              No customer returns logged yet.
+            </div>
+          ) : (
+            returns.map((r) => (
+              <div
+                key={r.id}
+                className="space-y-1.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono font-bold text-zinc-950">
+                      {r.originalInvoice}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      {fmtDateGB(r.returnDate)} • {r.originalCustomer}
+                    </div>
+                  </div>
+                  <StatusBadge tone="amber">{r.status}</StatusBadge>
+                </div>
+                <div className="text-zinc-700">
+                  {r.returnVehicle} • {r.returnQty.toFixed(3)} MT •{" "}
+                  {r.finalQuality}
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                  <span>
+                    {r.disposition}: {r.newCustomer || r.storageLocation || "-"}
+                  </span>
+                  {r.certificate && (
+                    <a
+                      href={`/api/attachments/${r.certificate.id}`}
+                      className="font-semibold text-teal-700 hover:underline"
+                    >
+                      {r.certificate.fileName}
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[920px] text-left">
             <thead className={ui.thead}>
               <tr>

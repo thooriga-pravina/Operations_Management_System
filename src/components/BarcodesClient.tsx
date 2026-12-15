@@ -1108,7 +1108,7 @@ export function BarcodesClient({
       </div>
 
       {/* Compact KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4 print:hidden">
         <KpiCard
           label="Total Created Stickers"
           value={counts.total}
@@ -1146,18 +1146,18 @@ export function BarcodesClient({
 
       {/* Clean 2-Tab Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
+        <div className="grid w-full grid-cols-2 rounded-xl border border-zinc-200 bg-white p-1 sm:inline-flex sm:w-auto">
           {(
             [
               ["qr_control", `Public QR & Bags (${bags.length})`],
-              ["stickers", `Create & Print Stickers (${counts.unused} ready)`],
+              ["stickers", `Stickers (${counts.unused} ready)`],
             ] as const
           ).map(([k, lbl]) => (
             <button
               key={k}
               type="button"
               onClick={() => setTab(k)}
-              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-2.5 py-2 text-[11px] font-semibold transition sm:px-4 sm:py-1.5 sm:text-xs ${
                 tab === k
                   ? "bg-zinc-900 text-white"
                   : "text-zinc-600 hover:text-zinc-950"
@@ -1281,7 +1281,7 @@ export function BarcodesClient({
                     type="button"
                     disabled={savingGlobal}
                     onClick={() => void saveGlobalDefaults(applyToAll)}
-                    className={ui.btnTeal}
+                    className={`${ui.btnTeal} w-full sm:w-auto`}
                   >
                     <Save className="h-3.5 w-3.5" />
                     {savingGlobal
@@ -1311,7 +1311,7 @@ export function BarcodesClient({
             title={`All Bags (${filteredBags.length})`}
             subtitle="Click Edit Outside & Inside on any bag to customize its QR view or fix factory/lab fields"
             action={
-              <div className="relative w-64">
+              <div className="relative w-full sm:w-64">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
                 <input
                   type="text"
@@ -1362,7 +1362,145 @@ export function BarcodesClient({
               </div>
             )}
 
-            <div className="overflow-x-auto">
+            {/* Mobile Card List */}
+            <div className="space-y-2.5 md:hidden">
+              {filteredBags.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+                  No bags packed yet. Create stickers and log a packing batch
+                  to manage them here.
+                </div>
+              ) : (
+                filteredBags.map((b) => {
+                  const effectiveMode =
+                    b.publicViewMode === "inherit"
+                      ? globalMode
+                      : b.publicViewMode;
+                  const effectiveImg = publicImages.find(
+                    (im) => im.id === (b.publicImageId ?? globalImageId)
+                  );
+                  return (
+                    <div
+                      key={b.id}
+                      className="space-y-2.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/40 p-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <label className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={selectedBagIds.has(b.id)}
+                            onChange={(e) => {
+                              const next = new Set(selectedBagIds);
+                              if (e.target.checked) next.add(b.id);
+                              else next.delete(b.id);
+                              setSelectedBagIds(next);
+                            }}
+                            className="mt-1 h-4 w-4 accent-teal-700"
+                          />
+                          <div>
+                            <div className="font-mono text-sm font-bold text-zinc-950">
+                              {b.barcodeNo}
+                            </div>
+                            <div className="text-[11px] text-zinc-500">
+                              {b.size} • {b.qty.toFixed(3)} MT •{" "}
+                              {fmtDateGB(b.packedDate)}
+                            </div>
+                          </div>
+                        </label>
+                        {!b.isActive ? (
+                          <StatusBadge tone="rose">QR Paused</StatusBadge>
+                        ) : (
+                          <StatusBadge
+                            tone={
+                              b.publicViewMode === "inherit" ? "zinc" : "teal"
+                            }
+                          >
+                            {MODE_LABELS[effectiveMode] ?? effectiveMode}
+                          </StatusBadge>
+                        )}
+                      </div>
+
+                      {(effectiveMode === "image_only" ||
+                        effectiveMode === "image_and_card") &&
+                        effectiveImg && (
+                          <div className="flex items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-2.5 py-1.5 text-[11px] text-zinc-600">
+                            <img
+                              src={`/api/images/${encodeURIComponent(effectiveImg.id)}/file`}
+                              alt=""
+                              className="h-6 w-6 rounded border border-zinc-200 object-cover"
+                            />
+                            <span className="truncate">{effectiveImg.label}</span>
+                          </div>
+                        )}
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge
+                          tone={b.qualityApproved ? "emerald" : "amber"}
+                        >
+                          {b.qualityApproved
+                            ? `${b.quality}${b.qcPurity != null ? ` • ${b.qcPurity}%` : ""}`
+                            : "Pending QC"}
+                        </StatusBadge>
+                        <StatusBadge
+                          tone={
+                            b.dispatchStatus === "DISPATCHED"
+                              ? "zinc"
+                              : b.dispatchStatus === "PENDING DISPATCH QC"
+                                ? "amber"
+                                : "teal"
+                          }
+                        >
+                          {b.dispatchStatus}
+                        </StatusBadge>
+                        <span className="font-mono text-[10px] text-zinc-400">
+                          {b.lot}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void openBagEditor(b)}
+                          className="col-span-3 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit Outside &amp; Inside
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setLabelBag({
+                              barcodeNo: b.barcodeNo,
+                              qrToken: b.qrToken,
+                              manufacturingDate: b.packedDate,
+                              packedDate: b.packedDate,
+                              size: b.size,
+                              qty: b.qty,
+                              quality: b.quality,
+                              qualityApproved: b.qualityApproved,
+                            })
+                          }
+                          className="col-span-2 inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700"
+                        >
+                          <Printer className="h-3 w-3" />
+                          Print Label
+                        </button>
+                        <a
+                          href={`/q/${b.qrToken}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Test
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-zinc-200">
@@ -1573,7 +1711,7 @@ export function BarcodesClient({
               </div>
             }
           >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {unused.slice(0, 40).map((t) => (
                 <div
                   key={t.id}
@@ -1612,7 +1750,7 @@ export function BarcodesClient({
             <button
               type="button"
               onClick={() => setShowTools((v) => !v)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left"
+              className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left sm:px-5 sm:py-3.5"
             >
               <div>
                 <div className="text-xs font-semibold text-zinc-900">
@@ -1630,7 +1768,7 @@ export function BarcodesClient({
             </button>
 
             {showTools && (
-              <div className="grid gap-6 border-t border-zinc-100 p-5 lg:grid-cols-2">
+              <div className="grid gap-6 border-t border-zinc-100 p-3.5 sm:p-5 lg:grid-cols-2">
                 <div>
                   <h4 className="text-xs font-semibold text-zinc-900">
                     Sticker Exceptions
@@ -1706,9 +1844,9 @@ export function BarcodesClient({
                       placeholder="Enter barcode number (e.g. 00001)"
                       value={lookupInput}
                       onChange={(e) => setLookupInput(e.target.value)}
-                      className={`${ui.input} font-mono`}
+                      className={`${ui.input} min-w-0 flex-1 font-mono`}
                     />
-                    <button type="submit" className={ui.btnPrimary}>
+                    <button type="submit" className={`${ui.btnPrimary} shrink-0`}>
                       <Search className="h-3.5 w-3.5" />
                       Lookup
                     </button>
@@ -1830,7 +1968,7 @@ export function BarcodesClient({
         {editingBagRow && (
           <div className="grid gap-6 lg:grid-cols-2">
             {/* LEFT COLUMN: OUTSIDE */}
-            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-4">
+            <div className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-3.5 sm:p-4">
               <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-2.5">
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-amber-700">

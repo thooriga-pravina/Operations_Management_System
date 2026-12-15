@@ -173,9 +173,9 @@ async function PublicQrContent({
   const customNote = bag.publicNote.trim();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f4f5f7] px-4 py-8">
+    <main className="flex min-h-screen items-center justify-center bg-[#f4f5f7] px-3 py-5 sm:px-4 sm:py-8">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
-        <div className="bg-zinc-950 px-6 py-5 text-white">
+        <div className="bg-zinc-950 px-4 py-4 text-white sm:px-6 sm:py-5">
           <div className="mb-3 inline-block rounded-xl bg-white px-3 py-1.5 shadow-xs">
             <img
               src="/easternbulk-logo.png"
@@ -216,7 +216,7 @@ async function PublicQrContent({
           </div>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="space-y-3.5 p-4 sm:space-y-4 sm:p-5">
           {signed && (
             <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50 p-2">
               <img
@@ -229,13 +229,13 @@ async function PublicQrContent({
 
           {show.has("quality") &&
             (bag.qualityApproved ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
                       Quality Certification
                     </div>
-                    <div className="mt-0.5 text-base font-bold text-emerald-950">
+                    <div className="mt-0.5 text-sm font-bold text-emerald-950 sm:text-base">
                       QC Approved — {bag.quality}
                     </div>
                   </div>
@@ -244,7 +244,7 @@ async function PublicQrContent({
                       <div className="text-[10px] font-medium text-zinc-500">
                         Purity CaO
                       </div>
-                      <div className="font-mono text-lg font-bold text-emerald-700">
+                      <div className="font-mono text-base font-bold text-emerald-700 sm:text-lg">
                         {bag.qcPurity}%
                       </div>
                     </div>

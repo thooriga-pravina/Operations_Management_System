@@ -325,7 +325,7 @@ export function PackingClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
         <KpiCard
           label="Total Logged Bags"
           value={bags.length}
@@ -366,11 +366,72 @@ export function PackingClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter register..."
-            className="w-64 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-xs outline-none focus:border-teal-600 focus:bg-white"
+            className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-base outline-none focus:border-teal-600 focus:bg-white sm:min-h-0 sm:w-64 sm:text-xs"
           />
         }
       >
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {filteredBags.map((b) => (
+            <div
+              key={b.id}
+              className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-mono text-sm font-bold text-zinc-950">
+                    {b.barcodeNo}
+                  </div>
+                  <div className="text-[11px] text-zinc-500">
+                    {b.batchNo} • {fmtDateGB(b.packedDate)}
+                  </div>
+                </div>
+                <StatusBadge tone={b.qualityApproved ? "emerald" : "amber"}>
+                  {b.qualityApproved ? b.quality : "Pending QC"}
+                </StatusBadge>
+              </div>
+              <div className="text-xs text-zinc-700">
+                {b.size} • <span className="font-mono">{b.qty.toFixed(3)} MT</span>{" "}
+                • {b.location}
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                {b.kiln} • Shift {b.shift} • {b.silo}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
+                <StatusBadge
+                  tone={
+                    b.dispatchStatus === "DISPATCHED"
+                      ? "sky"
+                      : b.dispatchStatus === "AVAILABLE"
+                        ? "emerald"
+                        : "amber"
+                  }
+                >
+                  {b.dispatchStatus}
+                </StatusBadge>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLabelBag({
+                      barcodeNo: b.barcodeNo,
+                      qrToken: b.qrToken,
+                      manufacturingDate: b.manufacturingDate,
+                      packedDate: b.packedDate,
+                      size: b.size,
+                      qty: b.qty,
+                      quality: b.quality,
+                      qualityApproved: b.qualityApproved,
+                    })
+                  }
+                  className="inline-flex min-h-[36px] items-center rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-700"
+                >
+                  Print Label
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[1100px] text-left">
             <thead className={ui.thead}>
               <tr>

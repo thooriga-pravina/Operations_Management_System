@@ -285,7 +285,57 @@ export function OpeningStockClient({
         title="Migrated Stock Groups"
         subtitle="Historical bags anchored to original production dates for accurate 45-day aging"
       >
-        <div className={ui.tableWrap}>
+        <div className="space-y-2.5 md:hidden">
+          {groups.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-xs text-zinc-400">
+              No opening-stock groups migrated.
+            </div>
+          ) : (
+            groups.map((g) => (
+              <div
+                key={g.id}
+                className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-mono font-bold text-zinc-950">
+                      {g.openingGroupNo}
+                    </div>
+                    <div className="text-[11px] text-zinc-500">
+                      As on: {fmtDateGB(g.openingStockAsOf)} • Mfg:{" "}
+                      {fmtDateGB(g.manufacturingDate)}
+                    </div>
+                  </div>
+                  <StatusBadge tone={g.qualityApproved ? "emerald" : "amber"}>
+                    {g.qualityApproved ? g.quality : "Pending QC"}
+                  </StatusBadge>
+                </div>
+                <div className="text-zinc-700">
+                  {g.size} • {g.location}
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-zinc-200/70 pt-2">
+                  <div className="font-mono text-[11px]">
+                    Avail:{" "}
+                    <strong className="text-teal-800">
+                      {g.availableBags}/{g.bagsCount} bags (
+                      {g.availableQty.toFixed(3)} MT)
+                    </strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteGroup(g.id)}
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className={`hidden md:block ${ui.tableWrap}`}>
           <table className="w-full min-w-[960px] text-left">
             <thead className={ui.thead}>
               <tr>

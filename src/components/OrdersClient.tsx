@@ -297,7 +297,7 @@ export function OrdersClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           label="Open / Active POs"
           value={totalOpen}
@@ -330,7 +330,7 @@ export function OrdersClient({
       <SurfaceCard
         title="Order Management"
         action={
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+          <div className="no-scrollbar flex w-full overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-50 p-1 sm:inline-flex sm:w-auto">
             {(
               [
                 ["pos", `Purchase Orders (${pos.length})`],
@@ -342,7 +342,7 @@ export function OrdersClient({
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:py-1 ${
                   tab === k
                     ? "bg-white text-zinc-950 shadow-2xs"
                     : "text-zinc-500 hover:text-zinc-900"
@@ -355,8 +355,64 @@ export function OrdersClient({
         }
       >
         {tab === "pos" && (
-          <div className={ui.tableWrap}>
-            <table className="w-full min-w-[960px] text-left">
+          <>
+            <div className="space-y-2.5 md:hidden">
+              {pos.map((r) => {
+                const pct = r.qty > 0 ? (r.approved / r.qty) * 100 : 0;
+                const tone =
+                  r.status === "Completed"
+                    ? "emerald"
+                    : r.status === "Partially Supplied"
+                      ? "amber"
+                      : r.status === "Cancelled"
+                        ? "rose"
+                        : "sky";
+                return (
+                  <div
+                    key={r.id}
+                    className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-mono font-bold text-zinc-950">
+                          {r.poNumber}{" "}
+                          <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
+                            Rev {r.revCount}
+                          </span>
+                        </div>
+                        <div className="truncate text-zinc-600">
+                          {r.customerName}
+                        </div>
+                      </div>
+                      <StatusBadge tone={tone}>{r.status}</StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                      <span>
+                        {r.size} • {r.quality}
+                      </span>
+                      <span>Due: {fmtDateGB(r.dueDate)}</span>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between font-mono text-[11px]">
+                        <span>
+                          {r.approved.toFixed(2)} / {r.qty.toFixed(2)} MT
+                        </span>
+                        <span className="text-zinc-500">{Math.round(pct)}%</span>
+                      </div>
+                      <ProgressBar
+                        pct={pct}
+                        tone={r.status === "Completed" ? "emerald" : "teal"}
+                      />
+                    </div>
+                    <div className="font-mono text-[11px] font-semibold text-zinc-800">
+                      Balance: {r.balance.toFixed(3)} MT
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className={`hidden md:block ${ui.tableWrap}`}>
+              <table className="w-full min-w-[960px] text-left">
               <thead className={ui.thead}>
                 <tr>
                   <th className={ui.th}>PO Number &amp; Customer</th>
@@ -430,7 +486,8 @@ export function OrdersClient({
                 })}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
 
         {tab === "customers" && (

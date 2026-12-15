@@ -348,7 +348,7 @@ export function DispatchClient({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
         <KpiCard
           label="Ready QC-Approved Bags"
           value={available.length}
@@ -383,7 +383,7 @@ export function DispatchClient({
       <SurfaceCard
         title="Dispatch Operations"
         action={
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+          <div className="no-scrollbar flex w-full overflow-x-auto rounded-xl border border-zinc-200 bg-zinc-50 p-1 sm:inline-flex sm:w-auto">
             {(
               [
                 ["history", `Dispatches (${batches.length})`],
@@ -395,7 +395,7 @@ export function DispatchClient({
                 key={k}
                 type="button"
                 onClick={() => setTab(k)}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:py-1 ${
                   tab === k
                     ? "bg-white text-zinc-950 shadow-2xs"
                     : "text-zinc-500 hover:text-zinc-900"
@@ -408,8 +408,64 @@ export function DispatchClient({
         }
       >
         {tab === "history" && (
-          <div className={ui.tableWrap}>
-            <table className="w-full min-w-[1050px] text-left">
+          <>
+            <div className="space-y-2.5 md:hidden">
+              {batches.map((b) => (
+                <div
+                  key={b.id}
+                  className="space-y-2 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono text-sm font-bold text-zinc-950">
+                        {b.vehicle}
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        {fmtDateGB(b.dispatchDate)} • {b.transporterName}
+                      </div>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        b.qcStatus === "Approved"
+                          ? "emerald"
+                          : b.qcStatus === "Rejected"
+                            ? "rose"
+                            : "amber"
+                      }
+                    >
+                      {b.qcStatus}
+                    </StatusBadge>
+                  </div>
+                  <div>
+                    <div className="font-medium text-zinc-900">
+                      {b.customer}
+                    </div>
+                    <div className="font-mono text-[11px] text-zinc-500">
+                      {b.invoice || "No invoice"} • {b.sizesText} ({b.bagsCount}{" "}
+                      bags)
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200/70 pt-2 font-mono text-[11px]">
+                    <span>
+                      Pack/WB: {b.packingTotalQty.toFixed(3)} /{" "}
+                      {b.weighbridgeWeight.toFixed(3)} MT
+                    </span>
+                    <span
+                      className={
+                        Math.abs(b.weightDifference) > 0.1
+                          ? "font-bold text-rose-700"
+                          : "text-zinc-600"
+                      }
+                    >
+                      Var: {b.weightDifference >= 0 ? "+" : ""}
+                      {b.weightDifference.toFixed(3)} MT
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={`hidden md:block ${ui.tableWrap}`}>
+              <table className="w-full min-w-[1050px] text-left">
               <thead className={ui.thead}>
                 <tr>
                   <th className={ui.th}>Date &amp; Truck</th>
@@ -478,16 +534,17 @@ export function DispatchClient({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
 
         {tab === "fifo" && (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <select
                 value={fifoFilterSize}
                 onChange={(e) => setFifoFilterSize(e.target.value)}
-                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+                className="min-h-[40px] rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-sm sm:min-h-0 sm:text-xs"
               >
                 <option value="">All Sizes</option>
                 {master.sizes.map((s) => (
@@ -497,7 +554,7 @@ export function DispatchClient({
               <select
                 value={fifoFilterQuality}
                 onChange={(e) => setFifoFilterQuality(e.target.value)}
-                className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+                className="min-h-[40px] rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-sm sm:min-h-0 sm:text-xs"
               >
                 <option value="">All Qualities</option>
                 {master.qualities.map((q) => (
@@ -505,7 +562,43 @@ export function DispatchClient({
                 ))}
               </select>
             </div>
-            <div className={ui.tableWrap}>
+            <div className="space-y-2.5 md:hidden">
+              {fifoFiltered.map((b, idx) => (
+                <div
+                  key={b.id}
+                  className="space-y-1.5 rounded-2xl border border-zinc-200/85 bg-zinc-50/50 p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-zinc-950">
+                      <span className="mr-1.5 text-teal-700">#{idx + 1}</span>
+                      {b.barcodeNo}
+                    </span>
+                    <StatusBadge
+                      tone={
+                        (b.shelf.days ?? 99) <= 5
+                          ? "rose"
+                          : (b.shelf.days ?? 99) <= 15
+                            ? "amber"
+                            : "emerald"
+                      }
+                    >
+                      {b.shelf.text}{" "}
+                      {b.shelf.days != null ? `(${b.shelf.days}d)` : ""}
+                    </StatusBadge>
+                  </div>
+                  <div className="text-zinc-700">
+                    {b.size} • {b.quality} ({b.qty.toFixed(3)} MT)
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="font-mono">{b.lot}</span>
+                    <span>
+                      {fmtDateGB(b.packedDate)} • {b.location}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={`hidden md:block ${ui.tableWrap}`}>
               <table className="w-full min-w-[900px] text-left">
                 <thead className={ui.thead}>
                   <tr>
