@@ -135,27 +135,32 @@ interface MasterOptions {
 const SIMPLE_MODE_CARDS = [
   {
     value: "image_only",
-    title: "Image Only",
-    hint: "Shows strictly your photo — zero factory data",
+    title: "Only a Photo",
+    hint: "Shows 1 picture only — zero bag text",
   },
   {
     value: "customer_card",
-    title: "Product Pass",
-    hint: "Shows verified CaO purity, weight & date",
+    title: "Bag Info Card",
+    hint: "Shows quality, weight & date only",
   },
   {
     value: "image_and_card",
-    title: "Image + Pass",
-    hint: "Photo banner above the verified product card",
+    title: "Photo + Info Card",
+    hint: "Picture on top + bag details below",
+  },
+  {
+    value: "redirect",
+    title: "Open a Website",
+    hint: "Sends phone straight to your URL",
   },
 ] as const;
 
 const MODE_LABELS: Record<string, string> = {
-  inherit: "Following Global Default",
-  customer_card: "Product Pass",
-  image_only: "Image Only",
-  image_and_card: "Image + Pass",
-  redirect: "Website Redirect",
+  inherit: "Following Company Default",
+  customer_card: "Bag Info Card",
+  image_only: "Only a Photo",
+  image_and_card: "Photo + Info Card",
+  redirect: "Open a Website",
 };
 
 function ModeChoiceGrid({
@@ -169,33 +174,28 @@ function ModeChoiceGrid({
   onSelectMode: (nextMode: string) => void;
   onChangeRedirectUrl: (url: string) => void;
 }) {
-  const [showRedirect, setShowRedirect] = useState(mode === "redirect");
-
   return (
-    <div className="space-y-2.5">
-      <div className="grid gap-2 sm:grid-cols-3">
+    <div className="space-y-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {SIMPLE_MODE_CARDS.map((card) => {
           const active = mode === card.value;
           return (
             <button
               key={card.value}
               type="button"
-              onClick={() => {
-                setShowRedirect(false);
-                onSelectMode(card.value);
-              }}
+              onClick={() => onSelectMode(card.value)}
               className={`rounded-xl border p-3 text-left transition ${
                 active
-                  ? "border-teal-600 bg-teal-50/70 ring-2 ring-teal-600/20"
+                  ? "border-teal-600 bg-teal-50/80 ring-2 ring-teal-600/20"
                   : "border-zinc-200 bg-white hover:border-zinc-300"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-950">
+                <span className="text-xs font-bold text-zinc-950">
                   {card.title}
                 </span>
                 {active && (
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-white">
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white">
                     <Check className="h-2.5 w-2.5" />
                   </span>
                 )}
@@ -208,29 +208,9 @@ function ModeChoiceGrid({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            const next = !showRedirect;
-            setShowRedirect(next);
-            if (next) onSelectMode("redirect");
-          }}
-          className={`text-[11px] font-medium transition ${
-            mode === "redirect" || showRedirect
-              ? "text-teal-700 underline"
-              : "text-zinc-500 hover:text-zinc-800"
-          }`}
-        >
-          {mode === "redirect"
-            ? "Using Website Redirect URL"
-            : "Or redirect outsiders to a website URL instead"}
-        </button>
-      </div>
-
-      {(showRedirect || mode === "redirect") && (
-        <div>
-          <label className={ui.label}>Website Redirect URL</label>
+      {mode === "redirect" && (
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+          <label className={ui.label}>Website URL to Open</label>
           <input
             type="url"
             value={redirectUrl}
@@ -240,6 +220,216 @@ function ModeChoiceGrid({
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function PhoneQrPreview({
+  mode,
+  image,
+  brandTitle,
+  footerNote,
+  visibleFields,
+  customNote,
+  redirectUrl,
+  isActive = true,
+  sampleBag,
+  liveQrHref,
+}: {
+  mode: string;
+  image: ImageOption | undefined;
+  brandTitle: string;
+  footerNote: string;
+  visibleFields: PublicFieldKey[];
+  customNote?: string;
+  redirectUrl?: string;
+  isActive?: boolean;
+  sampleBag?: {
+    barcodeNo: string;
+    size: string;
+    qty: number;
+    quality: string;
+    qualityApproved: boolean;
+    qcPurity: number | null;
+    lot: string;
+    packedDate: string;
+  };
+  liveQrHref?: string;
+}) {
+  const show = new Set<PublicFieldKey>(visibleFields);
+  const bagNo = sampleBag?.barcodeNo ?? "00001";
+  const bagQty = (sampleBag?.qty ?? 1.02).toFixed(3);
+  const bagSize = sampleBag?.size ?? "K1 Size 1";
+  const bagQuality = sampleBag?.qualityApproved
+    ? sampleBag.quality
+    : "High Purity";
+  const bagPurity = sampleBag?.qcPurity ?? 94.2;
+  const bagDate = sampleBag ? fmtDateGB(sampleBag.packedDate) : "14 Dec 2026";
+  const bagLot = sampleBag?.lot ?? "K1-HP-K1Size1-S1";
+
+  return (
+    <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-zinc-100/70 p-4">
+      <div className="mb-2.5 flex w-full items-center justify-between text-[11px]">
+        <span className="font-bold uppercase tracking-wider text-zinc-500">
+          Customer Phone Preview
+        </span>
+        {liveQrHref && (
+          <a
+            href={liveQrHref}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
+          >
+            Test Real Page
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </div>
+
+      {/* Mini Phone Frame */}
+      <div className="w-full max-w-[260px] overflow-hidden rounded-[24px] border-4 border-zinc-900 bg-[#f4f5f7] shadow-md">
+        <div className="flex items-center justify-center bg-zinc-900 py-1">
+          <div className="h-1.5 w-12 rounded-full bg-zinc-700" />
+        </div>
+
+        <div className="min-h-[240px] p-2.5">
+          {!isActive ? (
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-white p-4 text-center">
+              <div className="text-xs font-bold text-zinc-900">
+                Content Unavailable
+              </div>
+              <p className="mt-1 text-[10px] text-zinc-500">
+                This QR link is currently turned off.
+              </p>
+            </div>
+          ) : mode === "redirect" ? (
+            <div className="flex h-52 flex-col items-center justify-center rounded-2xl border border-zinc-200 bg-white p-4 text-center">
+              <ExternalLink className="h-6 w-6 text-teal-600" />
+              <div className="mt-2 text-xs font-bold text-zinc-900">
+                Opens Your Website
+              </div>
+              <div className="mt-1 break-all rounded bg-zinc-100 px-2 py-1 font-mono text-[10px] text-zinc-600">
+                {redirectUrl?.trim() || "Enter URL on the left"}
+              </div>
+            </div>
+          ) : mode === "image_only" ? (
+            <div className="rounded-2xl border border-zinc-200 bg-white p-2 shadow-2xs">
+              {image ? (
+                <img
+                  src={`/api/images/${encodeURIComponent(image.id)}/file`}
+                  alt={image.label}
+                  className="mx-auto max-h-56 w-full rounded-xl object-contain"
+                />
+              ) : (
+                <div className="flex h-48 items-center justify-center text-[11px] text-zinc-400">
+                  Pick a photo on the left
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
+              <div className="bg-zinc-950 px-3 py-2.5 text-white">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[8px] font-bold uppercase tracking-wider text-teal-400">
+                    {brandTitle || "YOUR BRAND"}
+                  </span>
+                  {show.has("quality") && (
+                    <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[8px] font-semibold text-emerald-300">
+                      Verified Pass
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 text-xs font-bold">
+                  {show.has("barcode") ? `Bag ${bagNo}` : "Verified Pass"}
+                </div>
+              </div>
+
+              <div className="space-y-2 p-2.5">
+                {mode === "image_and_card" && image && (
+                  <div className="overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 p-1">
+                    <img
+                      src={`/api/images/${encodeURIComponent(image.id)}/file`}
+                      alt={image.label}
+                      className="mx-auto max-h-24 w-auto rounded object-contain"
+                    />
+                  </div>
+                )}
+
+                {show.has("quality") && (
+                  <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5">
+                    <div className="text-[10px] font-bold text-emerald-950">
+                      {bagQuality}
+                    </div>
+                    {show.has("purity") && (
+                      <div className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700">
+                        {bagPurity}%
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-1 text-[9px]">
+                  {!show.has("quality") && show.has("purity") && (
+                    <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5">
+                      <div className="text-zinc-400">Purity CaO</div>
+                      <div className="font-mono font-bold text-zinc-900">
+                        {bagPurity}%
+                      </div>
+                    </div>
+                  )}
+                  {show.has("mfgDate") && (
+                    <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5">
+                      <div className="text-zinc-400">Date</div>
+                      <div className="font-semibold text-zinc-900">
+                        {bagDate}
+                      </div>
+                    </div>
+                  )}
+                  {show.has("weight") && (
+                    <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5">
+                      <div className="text-zinc-400">Weight</div>
+                      <div className="font-mono font-semibold text-zinc-900">
+                        {bagQty} MT
+                      </div>
+                    </div>
+                  )}
+                  {show.has("size") && (
+                    <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5">
+                      <div className="text-zinc-400">Size</div>
+                      <div className="font-semibold text-zinc-900">
+                        {bagSize}
+                      </div>
+                    </div>
+                  )}
+                  {show.has("silo") && (
+                    <div className="rounded border border-zinc-200 bg-zinc-50 p-1.5">
+                      <div className="text-zinc-400">Silo</div>
+                      <div className="font-semibold text-zinc-900">Silo 1</div>
+                    </div>
+                  )}
+                  {show.has("lot") && (
+                    <div className="col-span-2 truncate rounded border border-zinc-200 bg-zinc-50 px-1.5 py-1 font-mono text-[8px] text-zinc-700">
+                      Lot: {bagLot}
+                    </div>
+                  )}
+                </div>
+
+                {customNote?.trim() && (
+                  <div className="rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-medium text-teal-950">
+                    {customNote}
+                  </div>
+                )}
+
+                {footerNote?.trim() && (
+                  <div className="border-t border-zinc-100 pt-1.5 text-center text-[8px] text-zinc-400">
+                    {footerNote}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -452,7 +642,7 @@ export function BarcodesClient({
   const [globalVisibleFields, setGlobalVisibleFields] = useState<
     PublicFieldKey[]
   >(initialMasterDefaults.publicVisibleFields ?? DEFAULT_PUBLIC_FIELDS);
-  const [showGlobalFields, setShowGlobalFields] = useState(false);
+  const [applyToAll, setApplyToAll] = useState(true);
   const [savingGlobal, setSavingGlobal] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -990,60 +1180,53 @@ export function BarcodesClient({
 
       {tab === "qr_control" && (
         <div className="space-y-5 print:hidden">
-          {/* Simple Visual Global Default Card */}
+          {/* Crystal-Clear Company QR Screen Builder + Live Phone Preview */}
           <SurfaceCard
-            title="Global Public QR Default"
-            subtitle="Pick what outsiders see when scanning a bag QR code with a normal phone camera"
+            title="What Customers See When Scanning a QR Code"
+            subtitle="Step 1: Pick screen style • Step 2: Customize • Watch the live phone preview on the right"
           >
-            <div className="space-y-4">
-              <ModeChoiceGrid
-                mode={globalMode}
-                redirectUrl={globalRedirectUrl}
-                onSelectMode={setGlobalMode}
-                onChangeRedirectUrl={setGlobalRedirectUrl}
-              />
-
-              <ImageGalleryPicker
-                images={publicImages}
-                selectedId={globalImageId}
-                uploading={uploadingImage}
-                onSelect={(id) => setGlobalImageId(id)}
-                onUpload={uploadPublicImage}
-                onDelete={deletePublicImage}
-              />
-
-              {/* Optional Collapsible Branding & Fields Picker */}
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70">
-                <button
-                  type="button"
-                  onClick={() => setShowGlobalFields((v) => !v)}
-                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-left"
-                >
-                  <div>
-                    <div className="text-xs font-semibold text-zinc-900">
-                      Customize Branding &amp; Which Details Outsiders See
-                    </div>
-                    <div className="text-[11px] text-zinc-500">
-                      Showing {globalVisibleFields.length} of{" "}
-                      {PUBLIC_FIELD_OPTIONS.length} safe fields • Brand:{" "}
-                      <span className="font-medium text-zinc-700">
-                        {globalBrandTitle || "Default"}
-                      </span>
-                    </div>
+            <div className="grid gap-6 lg:grid-cols-[1.45fr_0.95fr] lg:items-start">
+              {/* Left: Step-by-step clean controls */}
+              <div className="space-y-5">
+                <div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    1. Pick What Appears on Phone Screen
                   </div>
-                  <ChevronDown
-                    className={`h-4 w-4 text-zinc-500 transition ${
-                      showGlobalFields ? "rotate-180" : ""
-                    }`}
+                  <ModeChoiceGrid
+                    mode={globalMode}
+                    redirectUrl={globalRedirectUrl}
+                    onSelectMode={setGlobalMode}
+                    onChangeRedirectUrl={setGlobalRedirectUrl}
                   />
-                </button>
-                {showGlobalFields && (
-                  <div className="space-y-3 border-t border-zinc-200 p-3.5">
+                </div>
+
+                {(globalMode === "image_only" ||
+                  globalMode === "image_and_card") && (
+                  <div className="border-t border-zinc-100 pt-4">
+                    <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                      2. Pick or Upload Your Photo
+                    </div>
+                    <ImageGalleryPicker
+                      images={publicImages}
+                      selectedId={globalImageId}
+                      uploading={uploadingImage}
+                      onSelect={(id) => setGlobalImageId(id)}
+                      onUpload={uploadPublicImage}
+                      onDelete={deletePublicImage}
+                    />
+                  </div>
+                )}
+
+                {(globalMode === "customer_card" ||
+                  globalMode === "image_and_card") && (
+                  <div className="space-y-3 border-t border-zinc-100 pt-4">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                      {globalMode === "image_and_card" ? "3." : "2."} Your
+                      Company Name &amp; Bag Details to Show
+                    </div>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className={ui.label}>
-                          Header Brand Name (on /q/ QR Pass)
-                        </label>
+                        <label className={ui.label}>Company Header Name</label>
                         <input
                           type="text"
                           value={globalBrandTitle}
@@ -1054,7 +1237,7 @@ export function BarcodesClient({
                       </div>
                       <div>
                         <label className={ui.label}>
-                          Footer Note / Customer Helpline
+                          Bottom Tagline / Helpline
                         </label>
                         <input
                           type="text"
@@ -1066,8 +1249,8 @@ export function BarcodesClient({
                       </div>
                     </div>
                     <div>
-                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                        Choose Safe Information Visible on Customer Card
+                      <div className="mb-1.5 text-[11px] font-medium text-zinc-600">
+                        Check only the items customers should see:
                       </div>
                       <PublicFieldsChecklist
                         selected={globalVisibleFields}
@@ -1076,36 +1259,50 @@ export function BarcodesClient({
                     </div>
                   </div>
                 )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={applyToAll}
+                      onChange={(e) => setApplyToAll(e.target.checked)}
+                      className="h-4 w-4 accent-teal-700"
+                    />
+                    Apply this to all {bags.length} existing bags right now
+                  </label>
+                  <button
+                    type="button"
+                    disabled={savingGlobal}
+                    onClick={() => void saveGlobalDefaults(applyToAll)}
+                    className={ui.btnTeal}
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingGlobal
+                      ? "Saving..."
+                      : applyToAll
+                        ? `Apply to All ${bags.length} Bags`
+                        : "Save for Future Bags Only"}
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3">
-                <button
-                  type="button"
-                  disabled={savingGlobal}
-                  onClick={() => void saveGlobalDefaults(true)}
-                  className={ui.btnTeal}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingGlobal
-                    ? "Applying..."
-                    : "Save & Apply to All Bags Now"}
-                </button>
-                <button
-                  type="button"
-                  disabled={savingGlobal}
-                  onClick={() => void saveGlobalDefaults(false)}
-                  className={ui.btnSecondary}
-                >
-                  Save Default for New / Inherited Bags Only
-                </button>
-              </div>
+              {/* Right: Live Phone Preview */}
+              <PhoneQrPreview
+                mode={globalMode}
+                image={publicImages.find((im) => im.id === globalImageId)}
+                brandTitle={globalBrandTitle}
+                footerNote={globalFooterNote}
+                visibleFields={globalVisibleFields}
+                redirectUrl={globalRedirectUrl}
+                sampleBag={bags[0]}
+              />
             </div>
           </SurfaceCard>
 
           {/* Clean Bag List Table */}
           <SurfaceCard
             title={`All Bags (${filteredBags.length})`}
-            subtitle="Click Edit Outside & Inside on any bag to change either the customer QR view or factory/lab fields"
+            subtitle="Click Edit Outside & Inside on any bag to customize its QR view or fix factory/lab fields"
             action={
               <div className="relative w-64">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
@@ -1131,28 +1328,28 @@ export function BarcodesClient({
                     onClick={() => void handleBulkModeApply("inherit")}
                     className={ui.btnSecondary}
                   >
-                    Follow Global Default
+                    Use Company Default
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleBulkModeApply("image_only")}
                     className={ui.btnSecondary}
                   >
-                    Image Only
+                    Only a Photo
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleBulkModeApply("customer_card")}
                     className={ui.btnSecondary}
                   >
-                    Product Pass
+                    Bag Info Card
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleBulkModeApply("image_and_card")}
                     className={ui.btnTeal}
                   >
-                    Image + Pass
+                    Photo + Info Card
                   </button>
                 </div>
               </div>
@@ -1657,7 +1854,7 @@ export function BarcodesClient({
                       : "text-zinc-600 hover:text-zinc-950"
                   }`}
                 >
-                  Follow Global Default
+                  Use Company Default
                 </button>
                 <button
                   type="button"
@@ -1674,7 +1871,16 @@ export function BarcodesClient({
                 </button>
               </div>
 
-              {outMode !== "inherit" && (
+              {outMode === "inherit" ? (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-[11px] text-zinc-600">
+                  Following your company setting above (
+                  <strong>
+                    {MODE_LABELS[globalMode] ?? globalMode}
+                  </strong>
+                  ). Switch to <strong>Custom for This Bag</strong> if you want
+                  only this bag to look different.
+                </div>
+              ) : (
                 <ModeChoiceGrid
                   mode={outMode}
                   redirectUrl={outRedirectUrl}
@@ -1683,120 +1889,107 @@ export function BarcodesClient({
                 />
               )}
 
-              <ImageGalleryPicker
-                images={publicImages}
-                selectedId={outImageId}
-                uploading={uploadingImage}
-                onSelect={(id) => setOutImageId(id)}
-                onUpload={uploadPublicImage}
-                onDelete={deletePublicImage}
-                allowUseDefaultOption
-              />
+              {(effectivePreviewMode === "image_only" ||
+                effectivePreviewMode === "image_and_card") &&
+                outMode !== "inherit" && (
+                  <ImageGalleryPicker
+                    images={publicImages}
+                    selectedId={outImageId}
+                    uploading={uploadingImage}
+                    onSelect={(id) => setOutImageId(id)}
+                    onUpload={uploadPublicImage}
+                    onDelete={deletePublicImage}
+                    allowUseDefaultOption
+                  />
+                )}
 
               {/* Collapsible Per-Bag Field & Message Customization */}
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70">
-                <button
-                  type="button"
-                  onClick={() => setShowBagFields((v) => !v)}
-                  className="flex w-full items-center justify-between px-3 py-2 text-left"
-                >
-                  <div>
-                    <div className="text-[11px] font-semibold text-zinc-900">
-                      Visible Fields &amp; Customer Note
-                    </div>
-                    <div className="text-[10px] text-zinc-500">
-                      {outVisibleFields
-                        ? `Custom: ${outVisibleFields.length} field(s) selected`
-                        : "Following Global field checkboxes"}
-                      {outNote.trim() ? " • Custom note attached" : ""}
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 text-zinc-500 transition ${
-                      showBagFields ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {showBagFields && (
-                  <div className="space-y-3 border-t border-zinc-200 p-3">
-                    <div>
-                      <label className={ui.label}>
-                        Custom Message Shown to Outsiders (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={280}
-                        value={outNote}
-                        onChange={(e) => setOutNote(e.target.value)}
-                        placeholder="e.g. Store in dry place • Use PPE during unloading"
-                        className={ui.input}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-zinc-700">
-                          Which Card Details to Show
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOutVisibleFields(
-                              outVisibleFields ? null : [...globalVisibleFields]
-                            )
-                          }
-                          className="text-[11px] font-semibold text-teal-700 hover:underline"
-                        >
-                          {outVisibleFields
-                            ? "Reset to Global Fields"
-                            : "Customize for This Bag"}
-                        </button>
-                      </div>
-                      {outVisibleFields && (
-                        <PublicFieldsChecklist
-                          selected={outVisibleFields}
-                          onChange={setOutVisibleFields}
-                        />
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Live Outside Preview */}
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-                <div className="mb-2 flex items-center justify-between text-[11px]">
-                  <span className="font-semibold text-zinc-700">
-                    Live Outsider Preview:{" "}
-                    <strong>
-                      {!outActive
-                        ? "QR Disabled"
-                        : (MODE_LABELS[effectivePreviewMode] ??
-                          effectivePreviewMode)}
-                    </strong>
-                  </span>
-                  <a
-                    href={`/q/${editingBagRow.qrToken}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
+              {(effectivePreviewMode === "customer_card" ||
+                effectivePreviewMode === "image_and_card") && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/70">
+                  <button
+                    type="button"
+                    onClick={() => setShowBagFields((v) => !v)}
+                    className="flex w-full items-center justify-between px-3 py-2 text-left"
                   >
-                    Open Live QR
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-                {outActive &&
-                  effectivePreviewImage &&
-                  (effectivePreviewMode === "image_only" ||
-                    effectivePreviewMode === "image_and_card") && (
-                    <div className="flex justify-center rounded-lg border border-zinc-200 bg-white p-2">
-                      <img
-                        src={`/api/images/${encodeURIComponent(effectivePreviewImage.id)}/file`}
-                        alt={effectivePreviewImage.label}
-                        className="max-h-36 w-auto rounded object-contain"
-                      />
+                    <div>
+                      <div className="text-[11px] font-semibold text-zinc-900">
+                        Visible Fields &amp; Customer Note
+                      </div>
+                      <div className="text-[10px] text-zinc-500">
+                        {outVisibleFields
+                          ? `Custom: ${outVisibleFields.length} field(s) selected`
+                          : "Using company field checklist"}
+                        {outNote.trim() ? " • Custom note attached" : ""}
+                      </div>
+                    </div>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-zinc-500 transition ${
+                        showBagFields ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {showBagFields && (
+                    <div className="space-y-3 border-t border-zinc-200 p-3">
+                      <div>
+                        <label className={ui.label}>
+                          Custom Message Shown to Outsiders (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={280}
+                          value={outNote}
+                          onChange={(e) => setOutNote(e.target.value)}
+                          placeholder="e.g. Store in dry place • Use PPE during unloading"
+                          className={ui.input}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-zinc-700">
+                            Which Card Details to Show
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOutVisibleFields(
+                                outVisibleFields
+                                  ? null
+                                  : [...globalVisibleFields]
+                              )
+                            }
+                            className="text-[11px] font-semibold text-teal-700 hover:underline"
+                          >
+                            {outVisibleFields
+                              ? "Use Company Checklist"
+                              : "Customize for This Bag"}
+                          </button>
+                        </div>
+                        {outVisibleFields && (
+                          <PublicFieldsChecklist
+                            selected={outVisibleFields}
+                            onChange={setOutVisibleFields}
+                          />
+                        )}
+                      </div>
                     </div>
                   )}
-              </div>
+                </div>
+              )}
+
+              {/* Live Phone Preview */}
+              <PhoneQrPreview
+                mode={effectivePreviewMode}
+                image={effectivePreviewImage}
+                brandTitle={globalBrandTitle}
+                footerNote={globalFooterNote}
+                visibleFields={outVisibleFields ?? globalVisibleFields}
+                customNote={outNote}
+                redirectUrl={outRedirectUrl || globalRedirectUrl}
+                isActive={outActive}
+                sampleBag={editingBagRow}
+                liveQrHref={`/q/${editingBagRow.qrToken}`}
+              />
 
               <button
                 type="button"
