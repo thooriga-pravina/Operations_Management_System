@@ -2663,6 +2663,7 @@ export namespace Prisma {
     name: string | null
     passwordHash: string | null
     role: string | null
+    active: boolean | null
     createdAt: Date | null
   }
 
@@ -2672,6 +2673,7 @@ export namespace Prisma {
     name: string | null
     passwordHash: string | null
     role: string | null
+    active: boolean | null
     createdAt: Date | null
   }
 
@@ -2681,6 +2683,7 @@ export namespace Prisma {
     name: number
     passwordHash: number
     role: number
+    active: number
     createdAt: number
     _all: number
   }
@@ -2692,6 +2695,7 @@ export namespace Prisma {
     name?: true
     passwordHash?: true
     role?: true
+    active?: true
     createdAt?: true
   }
 
@@ -2701,6 +2705,7 @@ export namespace Prisma {
     name?: true
     passwordHash?: true
     role?: true
+    active?: true
     createdAt?: true
   }
 
@@ -2710,6 +2715,7 @@ export namespace Prisma {
     name?: true
     passwordHash?: true
     role?: true
+    active?: true
     createdAt?: true
     _all?: true
   }
@@ -2792,6 +2798,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role: string
+    active: boolean
     createdAt: Date
     _count: UserCountAggregateOutputType | null
     _min: UserMinAggregateOutputType | null
@@ -2818,6 +2825,7 @@ export namespace Prisma {
     name?: boolean
     passwordHash?: boolean
     role?: boolean
+    active?: boolean
     createdAt?: boolean
     bags?: boolean | User$bagsArgs<ExtArgs>
     scanLogs?: boolean | User$scanLogsArgs<ExtArgs>
@@ -2830,6 +2838,7 @@ export namespace Prisma {
     name?: boolean
     passwordHash?: boolean
     role?: boolean
+    active?: boolean
     createdAt?: boolean
   }, ExtArgs["result"]["user"]>
 
@@ -2839,6 +2848,7 @@ export namespace Prisma {
     name?: boolean
     passwordHash?: boolean
     role?: boolean
+    active?: boolean
     createdAt?: boolean
   }, ExtArgs["result"]["user"]>
 
@@ -2848,10 +2858,11 @@ export namespace Prisma {
     name?: boolean
     passwordHash?: boolean
     role?: boolean
+    active?: boolean
     createdAt?: boolean
   }
 
-  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "name" | "passwordHash" | "role" | "createdAt", ExtArgs["result"]["user"]>
+  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "name" | "passwordHash" | "role" | "active" | "createdAt", ExtArgs["result"]["user"]>
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bags?: boolean | User$bagsArgs<ExtArgs>
     scanLogs?: boolean | User$scanLogsArgs<ExtArgs>
@@ -2872,6 +2883,7 @@ export namespace Prisma {
       name: string
       passwordHash: string
       role: string
+      active: boolean
       createdAt: Date
     }, ExtArgs["result"]["user"]>
     composites: {}
@@ -3303,6 +3315,7 @@ export namespace Prisma {
     readonly name: FieldRef<"User", 'String'>
     readonly passwordHash: FieldRef<"User", 'String'>
     readonly role: FieldRef<"User", 'String'>
+    readonly active: FieldRef<"User", 'Boolean'>
     readonly createdAt: FieldRef<"User", 'DateTime'>
   }
     
@@ -24711,6 +24724,7 @@ export namespace Prisma {
     name: 'name',
     passwordHash: 'passwordHash',
     role: 'role',
+    active: 'active',
     createdAt: 'createdAt'
   };
 
@@ -25141,6 +25155,13 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'Boolean'
+   */
+  export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+  /**
    * Reference to a field of type 'DateTime'
    */
   export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime'>
@@ -25165,13 +25186,6 @@ export namespace Prisma {
    * Reference to a field of type 'Int[]'
    */
   export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Int[]'>
-    
-
-
-  /**
-   * Reference to a field of type 'Boolean'
-   */
-  export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
     
 
 
@@ -25201,6 +25215,7 @@ export namespace Prisma {
     name?: StringFilter<"User"> | string
     passwordHash?: StringFilter<"User"> | string
     role?: StringFilter<"User"> | string
+    active?: BoolFilter<"User"> | boolean
     createdAt?: DateTimeFilter<"User"> | Date | string
     bags?: BagListRelationFilter
     scanLogs?: ScanLogListRelationFilter
@@ -25212,6 +25227,7 @@ export namespace Prisma {
     name?: SortOrder
     passwordHash?: SortOrder
     role?: SortOrder
+    active?: SortOrder
     createdAt?: SortOrder
     bags?: BagOrderByRelationAggregateInput
     scanLogs?: ScanLogOrderByRelationAggregateInput
@@ -25226,6 +25242,7 @@ export namespace Prisma {
     name?: StringFilter<"User"> | string
     passwordHash?: StringFilter<"User"> | string
     role?: StringFilter<"User"> | string
+    active?: BoolFilter<"User"> | boolean
     createdAt?: DateTimeFilter<"User"> | Date | string
     bags?: BagListRelationFilter
     scanLogs?: ScanLogListRelationFilter
@@ -25237,6 +25254,7 @@ export namespace Prisma {
     name?: SortOrder
     passwordHash?: SortOrder
     role?: SortOrder
+    active?: SortOrder
     createdAt?: SortOrder
     _count?: UserCountOrderByAggregateInput
     _max?: UserMaxOrderByAggregateInput
@@ -25252,6 +25270,7 @@ export namespace Prisma {
     name?: StringWithAggregatesFilter<"User"> | string
     passwordHash?: StringWithAggregatesFilter<"User"> | string
     role?: StringWithAggregatesFilter<"User"> | string
+    active?: BoolWithAggregatesFilter<"User"> | boolean
     createdAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
   }
 
@@ -27202,6 +27221,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     bags?: BagCreateNestedManyWithoutCreatedByInput
     scanLogs?: ScanLogCreateNestedManyWithoutUserInput
@@ -27213,6 +27233,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     bags?: BagUncheckedCreateNestedManyWithoutCreatedByInput
     scanLogs?: ScanLogUncheckedCreateNestedManyWithoutUserInput
@@ -27224,6 +27245,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bags?: BagUpdateManyWithoutCreatedByNestedInput
     scanLogs?: ScanLogUpdateManyWithoutUserNestedInput
@@ -27235,6 +27257,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bags?: BagUncheckedUpdateManyWithoutCreatedByNestedInput
     scanLogs?: ScanLogUncheckedUpdateManyWithoutUserNestedInput
@@ -27246,6 +27269,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
   }
 
@@ -27255,6 +27279,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -27264,6 +27289,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -29613,6 +29639,11 @@ export namespace Prisma {
     not?: NestedStringFilter<$PrismaModel> | string
   }
 
+  export type BoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+
   export type DateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -29650,6 +29681,7 @@ export namespace Prisma {
     name?: SortOrder
     passwordHash?: SortOrder
     role?: SortOrder
+    active?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -29659,6 +29691,7 @@ export namespace Prisma {
     name?: SortOrder
     passwordHash?: SortOrder
     role?: SortOrder
+    active?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -29668,6 +29701,7 @@ export namespace Prisma {
     name?: SortOrder
     passwordHash?: SortOrder
     role?: SortOrder
+    active?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -29687,6 +29721,14 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedStringFilter<$PrismaModel>
     _max?: NestedStringFilter<$PrismaModel>
+  }
+
+  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type DateTimeWithAggregatesFilter<$PrismaModel = never> = {
@@ -29712,11 +29754,6 @@ export namespace Prisma {
     gt?: number | IntFieldRefInput<$PrismaModel>
     gte?: number | IntFieldRefInput<$PrismaModel>
     not?: NestedIntFilter<$PrismaModel> | number
-  }
-
-  export type BoolFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
   }
 
   export type StringNullableFilter<$PrismaModel = never> = {
@@ -29842,14 +29879,6 @@ export namespace Prisma {
     _sum?: NestedIntFilter<$PrismaModel>
     _min?: NestedIntFilter<$PrismaModel>
     _max?: NestedIntFilter<$PrismaModel>
-  }
-
-  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type StringNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -31117,6 +31146,10 @@ export namespace Prisma {
     set?: string
   }
 
+  export type BoolFieldUpdateOperationsInput = {
+    set?: boolean
+  }
+
   export type DateTimeFieldUpdateOperationsInput = {
     set?: Date | string
   }
@@ -31183,10 +31216,6 @@ export namespace Prisma {
     decrement?: number
     multiply?: number
     divide?: number
-  }
-
-  export type BoolFieldUpdateOperationsInput = {
-    set?: boolean
   }
 
   export type NullableStringFieldUpdateOperationsInput = {
@@ -31823,6 +31852,11 @@ export namespace Prisma {
     not?: NestedStringFilter<$PrismaModel> | string
   }
 
+  export type NestedBoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+
   export type NestedDateTimeFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -31862,6 +31896,14 @@ export namespace Prisma {
     not?: NestedIntFilter<$PrismaModel> | number
   }
 
+  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
+  }
+
   export type NestedDateTimeWithAggregatesFilter<$PrismaModel = never> = {
     equals?: Date | string | DateTimeFieldRefInput<$PrismaModel>
     in?: Date[] | string[] | ListDateTimeFieldRefInput<$PrismaModel>
@@ -31874,11 +31916,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedDateTimeFilter<$PrismaModel>
     _max?: NestedDateTimeFilter<$PrismaModel>
-  }
-
-  export type NestedBoolFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
   }
 
   export type NestedStringNullableFilter<$PrismaModel = never> = {
@@ -31920,14 +31957,6 @@ export namespace Prisma {
     gt?: number | FloatFieldRefInput<$PrismaModel>
     gte?: number | FloatFieldRefInput<$PrismaModel>
     not?: NestedFloatFilter<$PrismaModel> | number
-  }
-
-  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type NestedStringNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -32566,6 +32595,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     scanLogs?: ScanLogCreateNestedManyWithoutUserInput
   }
@@ -32576,6 +32606,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     scanLogs?: ScanLogUncheckedCreateNestedManyWithoutUserInput
   }
@@ -32755,6 +32786,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     scanLogs?: ScanLogUpdateManyWithoutUserNestedInput
   }
@@ -32765,6 +32797,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     scanLogs?: ScanLogUncheckedUpdateManyWithoutUserNestedInput
   }
@@ -34515,6 +34548,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     bags?: BagCreateNestedManyWithoutCreatedByInput
   }
@@ -34525,6 +34559,7 @@ export namespace Prisma {
     name: string
     passwordHash: string
     role?: string
+    active?: boolean
     createdAt?: Date | string
     bags?: BagUncheckedCreateNestedManyWithoutCreatedByInput
   }
@@ -34715,6 +34750,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bags?: BagUpdateManyWithoutCreatedByNestedInput
   }
@@ -34725,6 +34761,7 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     passwordHash?: StringFieldUpdateOperationsInput | string
     role?: StringFieldUpdateOperationsInput | string
+    active?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bags?: BagUncheckedUpdateManyWithoutCreatedByNestedInput
   }

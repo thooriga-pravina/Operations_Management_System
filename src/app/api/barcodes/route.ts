@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { generateQrToken } from "@/lib/codes";
 import { prisma } from "@/lib/prisma";
+import { PACKING_WRITE_ROLES } from "@/lib/roles";
 import {
   QC_REJECTED_LABEL,
   barcodeFromOrdinal,
@@ -22,10 +23,11 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "view barcode & QR studio"
+  );
+  if ("response" in guard) return guard.response;
 
   const lookup = request.nextUrl.searchParams.get("q")?.trim();
   if (lookup) {
@@ -117,10 +119,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "generate barcode stickers"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as { count?: number };
   const count = Number(body.count ?? 0);
@@ -161,10 +164,11 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "update stickers or bag labels"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
     action?:

@@ -1,8 +1,9 @@
 import type { Bag } from "@/generated/prisma";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { QC_WRITE_ROLES } from "@/lib/roles";
 import {
   QC_REJECTED_LABEL,
   makeFinalLot,
@@ -18,10 +19,8 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(QC_WRITE_ROLES, "access Lab QC workbench");
+  if ("response" in guard) return guard.response;
 
   const snapshot = await getQualityWorkbenchSnapshot();
   return NextResponse.json(snapshot);
@@ -57,10 +56,11 @@ function parseHistory(raw: string): unknown[] {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    QC_WRITE_ROLES,
+    "approve or reject Lab QC inspections"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as QualityPostBody;
   const decision: "approve" | "reject" =

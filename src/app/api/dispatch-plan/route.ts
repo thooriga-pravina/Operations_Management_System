@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isApprovedQc, monthEndDate } from "@/lib/quicklime";
+import { DISPATCH_READ_ROLES, DISPATCH_WRITE_ROLES } from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(DISPATCH_READ_ROLES, "view Dispatch Plan");
+  if ("response" in guard) return guard.response;
 
   const today = new Date().toISOString().slice(0, 10);
   const mode =
@@ -92,10 +91,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    DISPATCH_WRITE_ROLES,
+    "create dispatch plans"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
     date?: string;
@@ -146,10 +146,11 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    DISPATCH_WRITE_ROLES,
+    "update dispatch plans"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
     id?: string;
@@ -184,10 +185,11 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    DISPATCH_WRITE_ROLES,
+    "delete dispatch plans"
+  );
+  if ("response" in guard) return guard.response;
 
   const id = request.nextUrl.searchParams.get("id")?.trim();
   if (!id) {

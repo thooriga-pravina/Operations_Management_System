@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { isValidUserRole, type UserRole } from "@/lib/roles";
 
 export const SESSION_COOKIE_NAME = "dualscan_session";
 
@@ -7,7 +8,7 @@ export interface SessionPayload {
   userId: string;
   email: string;
   name: string;
-  role: "admin" | "staff";
+  role: UserRole;
 }
 
 function getSecretBytes(): Uint8Array {
@@ -51,7 +52,7 @@ export async function verifySessionToken(
       typeof payload.userId !== "string" ||
       typeof payload.email !== "string" ||
       typeof payload.name !== "string" ||
-      (payload.role !== "admin" && payload.role !== "staff")
+      !isValidUserRole(payload.role)
     ) {
       return null;
     }

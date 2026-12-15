@@ -1,16 +1,18 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { PACKING_WRITE_ROLES } from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 import { saveUploadedImage } from "@/lib/storage";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "view QR showcase images"
+  );
+  if ("response" in guard) return guard.response;
 
   const images = await prisma.publicImage.findMany({
     orderBy: [{ isBuiltIn: "desc" }, { createdAt: "desc" }],
@@ -28,10 +30,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "upload QR showcase images"
+  );
+  if ("response" in guard) return guard.response;
 
   try {
     const formData = await request.formData();

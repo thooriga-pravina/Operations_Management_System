@@ -48,11 +48,13 @@ export function DispatchPlanClient({
   initialRows,
   openPOs,
   today,
+  readOnly = false,
 }: {
   master: MasterSnapshot;
   initialRows: PlanRow[];
   openPOs: OpenPOOption[];
   today: string;
+  readOnly?: boolean;
 }) {
   const [rows, setRows] = useState<PlanRow[]>(initialRows);
   const [mode, setMode] = useState<"day" | "month">("day");
@@ -188,17 +190,21 @@ export function DispatchPlanClient({
                 className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800"
               />
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setDrawerOpen(true);
-              }}
-              className={ui.btnTeal}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Dispatch Plan
-            </button>
+            {readOnly ? (
+              <StatusBadge tone="amber">Read-Only View</StatusBadge>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setDrawerOpen(true);
+                }}
+                className={ui.btnTeal}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Dispatch Plan
+              </button>
+            )}
           </>
         }
       />

@@ -66,11 +66,13 @@ export function OrdersClient({
   initialCustomers,
   initialPOs,
   today,
+  readOnly = false,
 }: {
   master: MasterSnapshot;
   initialCustomers: CustomerRow[];
   initialPOs: PoRow[];
   today: string;
+  readOnly?: boolean;
 }) {
   const [customers, setCustomers] = useState<CustomerRow[]>(initialCustomers);
   const [pos, setPos] = useState<PoRow[]>(initialPOs);
@@ -259,41 +261,45 @@ export function OrdersClient({
         title="Customer Orders & Account Directory"
         description="Track Purchase Orders, revision chronology, and approved gate deliveries per customer contract."
         actions={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setDrawer("customer");
-              }}
-              className={ui.btnSecondary}
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              New Customer
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setDrawer("revise");
-              }}
-              className={ui.btnSecondary}
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-              Revise PO
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setError(null);
-                setDrawer("po");
-              }}
-              className={ui.btnTeal}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Create PO
-            </button>
-          </>
+          readOnly ? (
+            <StatusBadge tone="amber">Read-Only Management View</StatusBadge>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setDrawer("customer");
+                }}
+                className={ui.btnSecondary}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                New Customer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setDrawer("revise");
+                }}
+                className={ui.btnSecondary}
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                Revise PO
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setDrawer("po");
+                }}
+                className={ui.btnTeal}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Create PO
+              </button>
+            </>
+          )
         }
       />
 

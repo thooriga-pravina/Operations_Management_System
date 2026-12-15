@@ -1,16 +1,18 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { TRANSFER_WRITE_ROLES } from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    TRANSFER_WRITE_ROLES,
+    "view Stock Transfers"
+  );
+  if ("response" in guard) return guard.response;
 
   const transfers = await prisma.stockTransfer.findMany({
     orderBy: { createdAt: "desc" },
@@ -22,10 +24,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    TRANSFER_WRITE_ROLES,
+    "relocate stock between warehouse bays"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
     date?: string;

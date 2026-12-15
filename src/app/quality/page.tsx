@@ -1,20 +1,19 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { QualityClient } from "@/components/QualityClient";
 import {
   getMasterSnapshot,
   getQualityWorkbenchSnapshot,
 } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function QualityContent({
   searchParams,
 }: {
   searchParams: Promise<{ code?: string }>;
 }) {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/quality");
+  if (restrictedView) return restrictedView;
   const resolved = await searchParams;
   const initialCode = resolved.code?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);

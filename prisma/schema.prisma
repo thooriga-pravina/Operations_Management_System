@@ -15,7 +15,8 @@ model User {
   email        String    @unique
   name         String
   passwordHash String
-  role         String    @default("staff") // "admin" | "staff"
+  role         String    @default("staff") // "admin" | "packing" | "qc" | "dispatch" | "management" | "staff"
+  active       Boolean   @default(true)
   createdAt    DateTime  @default(now())
 
   bags     Bag[]

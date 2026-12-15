@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { DispatchClient } from "@/components/DispatchClient";
 import { prisma } from "@/lib/prisma";
@@ -9,15 +8,15 @@ import {
   getBagAllocationMaps,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function DispatchContent({
   searchParams,
 }: {
   searchParams: Promise<{ poId?: string }>;
 }) {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/dispatch");
+  if (restrictedView) return restrictedView;
   const resolvedSearch = await searchParams;
   const initialPoId = resolvedSearch.poId?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);

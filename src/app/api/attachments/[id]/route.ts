@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  getRoleLabel,
+  QC_WRITE_ROLES,
+  RETURNS_WRITE_ROLES,
+} from "@/lib/roles";
 import { deleteAttachmentFile, readAttachmentFile } from "@/lib/storage";
 
 export async function GET(
@@ -46,6 +51,17 @@ export async function DELETE(
   const att = await prisma.attachment.findUnique({ where: { id } });
   if (!att) {
     return NextResponse.json({ ok: true });
+  }
+
+  const allowedRoles =
+    att.kind === "quality" ? QC_WRITE_ROLES : RETURNS_WRITE_ROLES;
+  if (!allowedRoles.includes(user.role)) {
+    return NextResponse.json(
+      {
+        error: `Forbidden: ${getRoleLabel(user.role)} accounts cannot delete ${att.kind} attachments.`,
+      },
+      { status: 403 }
+    );
   }
 
   await deleteAttachmentFile(att.storageKey);

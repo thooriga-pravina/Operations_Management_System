@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getRoleHomePath } from "@/lib/roles";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session-token";
 
 const PROTECTED_PREFIXES = [
@@ -58,7 +59,8 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname === "/") {
-    const dest = isAuthenticated ? "/dashboard" : "/login";
+    const dest =
+      isAuthenticated && session ? getRoleHomePath(session.role) : "/login";
     const response = NextResponse.redirect(new URL(dest, request.url));
     return isAuthenticated
       ? response
@@ -66,8 +68,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname === "/login") {
-    if (isAuthenticated) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+    if (isAuthenticated && session) {
+      return NextResponse.redirect(
+        new URL(getRoleHomePath(session.role), request.url)
+      );
     }
     return clearSessionIfPresent(NextResponse.next(), Boolean(token));
   }

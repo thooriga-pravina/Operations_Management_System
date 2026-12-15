@@ -4,6 +4,10 @@ import { useState } from "react";
 import { ImagePlus, Save, Shield, Trash2 } from "lucide-react";
 import type { MasterSnapshot } from "@/lib/quicklime-server";
 import {
+  TeamRolesTab,
+  type TeamUserAccount,
+} from "@/components/TeamRolesTab";
+import {
   AlertBanner,
   PageHeader,
   StatusBadge,
@@ -11,17 +15,23 @@ import {
   ui,
 } from "@/components/ui";
 
+export type { TeamUserAccount };
+
 export function SettingsClient({
   initialMaster,
+  initialUsers = [],
+  currentUserId = "",
   userRole,
 }: {
   initialMaster: MasterSnapshot;
+  initialUsers?: TeamUserAccount[];
+  currentUserId?: string;
   userRole: string;
 }) {
   const [master, setMaster] = useState<MasterSnapshot>(initialMaster);
-  const [tab, setTab] = useState<"plant" | "qr" | "team" | "transporters">(
-    "plant"
-  );
+  const [tab, setTab] = useState<
+    "plant" | "qr" | "users" | "team" | "transporters"
+  >("plant");
 
   const [kilns, setKilns] = useState(initialMaster.kilns.join(", "));
   const [screens, setScreens] = useState(initialMaster.screens.join(", "));
@@ -180,6 +190,7 @@ export function SettingsClient({
               [
                 ["plant", "Plant & Aging"],
                 ["qr", "Public QR Defaults"],
+                ["users", "Logins & Roles"],
                 ["team", "Packing & QC Team"],
                 ["transporters", "Transporters"],
               ] as const
@@ -203,6 +214,15 @@ export function SettingsClient({
 
       <AlertBanner type="error" message={error} />
       <AlertBanner type="success" message={notice} />
+
+      {tab === "users" && (
+        <TeamRolesTab
+          initialUsers={initialUsers}
+          currentUserId={currentUserId}
+          onNotice={setNotice}
+          onError={setError}
+        />
+      )}
 
       {tab === "plant" && (
         <div className="space-y-6">

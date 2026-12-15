@@ -1,9 +1,14 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getAuthenticatedUser, requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizePublicFields } from "@/lib/quicklime";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
+import {
+  ADMIN_ONLY_ROLES,
+  getRoleLabel,
+  PACKING_WRITE_ROLES,
+} from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -24,6 +29,41 @@ export async function PATCH(request: NextRequest) {
   }
 
   const body = (await request.json()) as Record<string, unknown>;
+  const adminOnlyKeys = [
+    "kilns",
+    "screens",
+    "sizes",
+    "silos",
+    "shifts",
+    "qualities",
+    "locations",
+    "shelfLife",
+    "w1",
+    "w2",
+    "dead",
+    "defaultPackingPersonId",
+    "defaultQualityControllerId",
+  ];
+  if (
+    adminOnlyKeys.some((k) => body[k] !== undefined) &&
+    user.role !== "admin"
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Forbidden: Only Plant Admin can modify plant or aging master configuration.",
+      },
+      { status: 403 }
+    );
+  }
+  if (!PACKING_WRITE_ROLES.includes(user.role)) {
+    return NextResponse.json(
+      {
+        error: `Forbidden: ${getRoleLabel(user.role)} accounts cannot update QR defaults or migration flags.`,
+      },
+      { status: 403 }
+    );
+  }
   const data: Record<string, unknown> = {};
 
   const listKeys = [
@@ -116,10 +156,12 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    ADMIN_ONLY_ROLES,
+    "manage plant teams, transporters, or reset operational data"
+  );
+  if ("response" in guard) return guard.response;
+  const { user } = guard;
 
   const body = (await request.json()) as {
     action?: string;

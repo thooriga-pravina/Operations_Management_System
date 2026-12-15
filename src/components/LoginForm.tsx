@@ -11,7 +11,7 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const requestedNext = searchParams.get("next");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -28,12 +28,19 @@ export function LoginForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        homePath?: string;
+      };
       if (!res.ok) {
         setError(data.error || "Sign-in failed.");
         return;
       }
-      router.push(nextPath.startsWith("/") ? nextPath : "/dashboard");
+      const target =
+        requestedNext && requestedNext.startsWith("/")
+          ? requestedNext
+          : data.homePath || "/dashboard";
+      router.push(target);
       router.refresh();
     } catch {
       setError("Network error while signing in.");

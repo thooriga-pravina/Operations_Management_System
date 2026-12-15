@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { PACKING_WRITE_ROLES } from "@/lib/roles";
 import {
   makeOpeningGroupNo,
   makeOpeningStockLot,
@@ -18,10 +19,8 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(PACKING_WRITE_ROLES, "view opening stock");
+  if ("response" in guard) return guard.response;
 
   const [master, bags, { allocatedByBagId }, unusedTokens] = await Promise.all([
     getMasterSnapshot(),
@@ -107,10 +106,12 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "record opening stock"
+  );
+  if ("response" in guard) return guard.response;
+  const { user } = guard;
 
   const master = await getMasterSnapshot();
   if (master.openingMigrationClosed) {
@@ -299,10 +300,11 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    PACKING_WRITE_ROLES,
+    "delete opening stock groups"
+  );
+  if ("response" in guard) return guard.response;
 
   const groupId = request.nextUrl.searchParams.get("groupId")?.trim();
   if (!groupId) {

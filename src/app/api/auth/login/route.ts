@@ -2,6 +2,10 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  getRoleHomePath,
+  normalizeUserRole,
+} from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 
@@ -98,17 +102,23 @@ export async function POST(request: NextRequest) {
       ? await bcrypt.compare(password, user.passwordHash)
       : await bcrypt.compare(password, DUMMY_HASH);
 
-    if (!user || !passwordMatches) {
+    if (!user || !user.active || !passwordMatches) {
       await recordFailure(rateKey);
       return NextResponse.json(
-        { error: "Invalid email or password." },
-        { status: 401 }
+        {
+          error:
+            user && !user.active
+              ? "This account has been deactivated by an administrator."
+              : "Invalid email or password.",
+        },
+        { status: user && !user.active ? 403 : 401 }
       );
     }
 
     await prisma.loginAttempt.deleteMany({ where: { rateKey } });
 
-    const role = user.role === "admin" ? "admin" : "staff";
+    const role = normalizeUserRole(user.role);
+    const homePath = getRoleHomePath(role);
     const token = await signSessionToken({
       userId: user.id,
       email: user.email,
@@ -127,6 +137,7 @@ export async function POST(request: NextRequest) {
         name: user.name,
         role,
       },
+      homePath,
     });
 
     response.cookies.set(SESSION_COOKIE_NAME, token, {

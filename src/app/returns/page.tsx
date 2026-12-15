@@ -1,14 +1,13 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { ReturnsClient } from "@/components/ReturnsClient";
 import { prisma } from "@/lib/prisma";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function ReturnsContent() {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/returns");
+  if (restrictedView) return restrictedView;
   const today = new Date().toISOString().slice(0, 10);
 
   const [master, approvedBatches, returns, openPOs, attachments] =

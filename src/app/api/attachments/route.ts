@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  getRoleLabel,
+  QC_WRITE_ROLES,
+  RETURNS_WRITE_ROLES,
+} from "@/lib/roles";
 import { saveAttachmentFile } from "@/lib/storage";
 
 export async function POST(request: NextRequest) {
@@ -16,6 +21,17 @@ export async function POST(request: NextRequest) {
     const rawKind = formData.get("kind");
     const kind =
       rawKind === "dispatch" || rawKind === "return" ? rawKind : "quality";
+
+    const allowedRoles =
+      kind === "quality" ? QC_WRITE_ROLES : RETURNS_WRITE_ROLES;
+    if (!allowedRoles.includes(user.role)) {
+      return NextResponse.json(
+        {
+          error: `Forbidden: ${getRoleLabel(user.role)} accounts cannot upload ${kind} attachments.`,
+        },
+        { status: 403 }
+      );
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json(

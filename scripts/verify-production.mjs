@@ -549,6 +549,209 @@ async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
   }
 }
 
+async function loginUserForTest(baseUrl, email, password) {
+  const { res, text } = await timedFetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  return { res, text };
+}
+
+async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
+  const adminHeaders = {
+    Cookie: adminCookie,
+    "Content-Type": "application/json",
+  };
+  const suffix = Date.now();
+  const testPassword = "DeptRoleCheck#2026";
+  const deptSpecs = [
+    { role: "packing", name: "Verify Packing", email: `verify-pack-${suffix}@example.com`, expectedHome: "/packing" },
+    { role: "qc", name: "Verify Lab QC", email: `verify-qc-${suffix}@example.com`, expectedHome: "/quality" },
+    { role: "dispatch", name: "Verify Dispatch", email: `verify-dispatch-${suffix}@example.com`, expectedHome: "/dispatch" },
+    { role: "management", name: "Verify Management", email: `verify-mgmt-${suffix}@example.com`, expectedHome: "/dashboard" },
+  ];
+  const createdIds = [];
+
+  try {
+    // 1. Admin creates 4 temporary department accounts + verify validation
+    const badPwd = await timedFetch(`${baseUrl}/api/users`, {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        name: "Short Pwd",
+        email: `bad-pwd-${suffix}@example.com`,
+        password: "123",
+        role: "packing",
+      }),
+    });
+    assert(
+      badPwd.res.status === 400,
+      `Short password expected 400, got ${badPwd.res.status}`
+    );
+
+    const cookiesByRole = {};
+    for (const spec of deptSpecs) {
+      const createRes = await timedFetch(`${baseUrl}/api/users`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({
+          name: spec.name,
+          email: spec.email,
+          password: testPassword,
+          role: spec.role,
+        }),
+      });
+      assert(
+        createRes.res.status === 201,
+        `Create ${spec.role} user failed (${createRes.res.status}): ${createRes.text}`
+      );
+      const created = JSON.parse(createRes.text);
+      createdIds.push(created.user.id);
+
+      const login = await loginUserForTest(baseUrl, spec.email, testPassword);
+      assert(
+        login.res.status === 200,
+        `Login as ${spec.role} failed (${login.res.status}): ${login.text}`
+      );
+      const loginJson = JSON.parse(login.text);
+      assert(
+        loginJson.user?.role === spec.role && loginJson.homePath === spec.expectedHome,
+        `Expected ${spec.role} -> ${spec.expectedHome}, got role=${loginJson.user?.role}, homePath=${loginJson.homePath}`
+      );
+      const cookiePair = login.res.headers.get("set-cookie")?.split(";")[0];
+      assert(cookiePair, `Missing cookie for ${spec.role}`);
+      cookiesByRole[spec.role] = { cookie: cookiePair, id: created.user.id };
+    }
+
+    // Helper for API role matrix checks
+    const expectStatus = async (roleKey, method, path, expectedStatus, body) => {
+      const { res, text } = await timedFetch(`${baseUrl}${path}`, {
+        method,
+        headers: {
+          Cookie: cookiesByRole[roleKey].cookie,
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      assert(
+        res.status === expectedStatus,
+        `Role=${roleKey} ${method} ${path} expected ${expectedStatus}, got ${res.status}: ${text}`
+      );
+      return text;
+    };
+
+    const expectPageMarker = async (roleKey, path, marker) => {
+      const { res, text } = await timedFetch(`${baseUrl}${path}`, {
+        headers: { Cookie: cookiesByRole[roleKey].cookie },
+      });
+      assert(
+        res.status === 200 && text.includes(marker),
+        `Role=${roleKey} GET ${path} expected marker "${marker}" (status=${res.status})`
+      );
+    };
+
+    // 2. Packing role: allowed on packing/barcodes/stock, blocked 403 on QC/dispatch/admin
+    await expectStatus("packing", "GET", "/api/packing", 200);
+    await expectStatus("packing", "GET", "/api/barcodes", 200);
+    await expectStatus("packing", "POST", "/api/quality", 403, { decision: "approve" });
+    await expectStatus("packing", "POST", "/api/dispatch-qc", 403, { decision: "Approved" });
+    await expectStatus("packing", "POST", "/api/dispatch", 403, {});
+    await expectStatus("packing", "GET", "/api/users", 403);
+    await expectStatus("packing", "PATCH", "/api/master", 403, { shelfLife: 50 });
+    await expectPageMarker("packing", "/quality", "Department Access Restricted");
+    await expectPageMarker("packing", "/settings", "Department Access Restricted");
+
+    // 3. Lab QC role: allowed on quality/dispatch-qc, blocked 403 on packing/barcodes/orders/dispatch/transfers
+    await expectStatus("qc", "GET", "/api/quality", 200);
+    await expectStatus("qc", "GET", "/api/dispatch-qc", 200);
+    await expectStatus("qc", "POST", "/api/packing", 403, {});
+    await expectStatus("qc", "POST", "/api/barcodes", 403, { count: 1 });
+    await expectStatus("qc", "POST", "/api/dispatch", 403, {});
+    await expectStatus("qc", "POST", "/api/orders", 403, {});
+    await expectStatus("qc", "POST", "/api/transfers", 403, {});
+    await expectStatus("qc", "GET", "/api/users", 403);
+    await expectPageMarker("qc", "/packing", "Department Access Restricted");
+
+    // 4. Dispatch role: allowed on dispatch/orders/invoices, blocked 403 on Lab QC, Gate QC, packing, users
+    await expectStatus("dispatch", "GET", "/api/orders", 200);
+    await expectStatus("dispatch", "GET", "/api/invoices", 200);
+    await expectStatus("dispatch", "GET", "/api/dispatch", 200);
+    await expectStatus("dispatch", "POST", "/api/quality", 403, {});
+    await expectStatus("dispatch", "POST", "/api/dispatch-qc", 403, {});
+    await expectStatus("dispatch", "POST", "/api/packing", 403, {});
+    await expectStatus("dispatch", "GET", "/api/users", 403);
+    await expectPageMarker("dispatch", "/dispatch-qc", "Department Access Restricted");
+
+    // 5. Management role: read-only on dashboard/orders/invoices/stock/logs, blocked 403 on ALL writes
+    await expectStatus("management", "GET", "/api/dashboard", 200);
+    await expectStatus("management", "GET", "/api/orders", 200);
+    await expectStatus("management", "GET", "/api/invoices", 200);
+    await expectStatus("management", "GET", "/api/logs", 200);
+    await expectStatus("management", "POST", "/api/orders", 403, {});
+    await expectStatus("management", "POST", "/api/packing", 403, {});
+    await expectStatus("management", "POST", "/api/quality", 403, {});
+    await expectStatus("management", "POST", "/api/dispatch", 403, {});
+    await expectStatus("management", "POST", "/api/transfers", 403, {});
+    await expectPageMarker("management", "/orders", "Read-Only Management View");
+    await expectPageMarker("management", "/settings", "Department Access Restricted");
+
+    // 6. Disabling user immediately revokes existing session cookie and blocks new login
+    const disableRes = await timedFetch(`${baseUrl}/api/users`, {
+      method: "PATCH",
+      headers: adminHeaders,
+      body: JSON.stringify({
+        id: cookiesByRole.packing.id,
+        active: false,
+      }),
+    });
+    assert(
+      disableRes.res.status === 200,
+      `Disable user expected 200, got ${disableRes.res.status}`
+    );
+    await expectStatus("packing", "GET", "/api/packing", 401);
+    const blockedLogin = await loginUserForTest(
+      baseUrl,
+      deptSpecs[0].email,
+      testPassword
+    );
+    assert(
+      blockedLogin.res.status === 403,
+      `Disabled user login expected 403, got ${blockedLogin.res.status}`
+    );
+
+    // 7. Delete test accounts via Admin API
+    for (const id of createdIds) {
+      const delRes = await timedFetch(
+        `${baseUrl}/api/users?id=${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: adminHeaders,
+        }
+      );
+      assert(
+        delRes.res.status === 200,
+        `Delete test user ${id} expected 200, got ${delRes.res.status}`
+      );
+    }
+
+    console.log(
+      "[PASS] Department Roles (Packing, Lab QC, Dispatch, Management): route access, 403 boundaries, Gate QC separation, read-only Management, and instant session revocation verified."
+    );
+  } finally {
+    await prisma.loginAttempt.deleteMany({
+      where: {
+        OR: deptSpecs.map((s) => ({ rateKey: { endsWith: `:${s.email}` } })),
+      },
+    });
+    if (createdIds.length > 0) {
+      await prisma.user.deleteMany({
+        where: { id: { in: createdIds } },
+      });
+    }
+  }
+}
+
 async function main() {
   const baseUrl = parseBaseUrl();
   console.log(`Running LimeTrace verification against: ${baseUrl}`);
@@ -558,7 +761,8 @@ async function main() {
   await verifyDashboardAndDrilldowns(baseUrl, cookie);
   await verifyScanSpecifiedLabQcFlow(baseUrl, cookie);
   await verifyScanLogsDrilldownAndCalendars(baseUrl, cookie);
-  console.log("All database, RLS, security, Scan-to-QC, Scan Logs, and app checks passed.");
+  await verifyDepartmentRolesAndPermissions(baseUrl, cookie);
+  console.log("All database, RLS, security, roles, Scan-to-QC, Scan Logs, and app checks passed.");
 }
 
 main()

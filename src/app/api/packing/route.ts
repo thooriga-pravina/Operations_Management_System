@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { PACKING_WRITE_ROLES } from "@/lib/roles";
 import {
   makePackingBatchNo,
   makePackingLot,
@@ -14,10 +15,8 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(PACKING_WRITE_ROLES, "view packing batches");
+  if ("response" in guard) return guard.response;
 
   const q = request.nextUrl.searchParams.get("q")?.trim().toLowerCase() ?? "";
   const [bags, { allocatedByBagId, approvedByBagId }, unusedTokens] =
@@ -58,10 +57,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(PACKING_WRITE_ROLES, "record packed bags");
+  if ("response" in guard) return guard.response;
+  const { user } = guard;
 
   const body = (await request.json()) as {
     common?: {

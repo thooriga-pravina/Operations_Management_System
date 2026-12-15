@@ -1,16 +1,18 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { RETURNS_READ_ROLES, RETURNS_WRITE_ROLES } from "@/lib/roles";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    RETURNS_READ_ROLES,
+    "view Customer Returns"
+  );
+  if ("response" in guard) return guard.response;
 
   const [approvedBatches, returns, openPOs, attachments] = await Promise.all([
     prisma.dispatchBatch.findMany({
@@ -68,10 +70,11 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    RETURNS_WRITE_ROLES,
+    "process Customer Returns or Return Re-QC"
+  );
+  if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
     dispatchBatchId?: string;

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { OrdersClient } from "@/components/OrdersClient";
 import { prisma } from "@/lib/prisma";
@@ -7,11 +6,11 @@ import {
   computePoSupplyRows,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function OrdersContent() {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/orders");
+  if (restrictedView) return restrictedView;
   const today = new Date().toISOString().slice(0, 10);
 
   const [master, customers, pos] = await Promise.all([
@@ -27,6 +26,7 @@ async function OrdersContent() {
         initialCustomers={customers}
         initialPOs={pos}
         today={today}
+        readOnly={user.role === "management"}
       />
     </AppShell>
   );

@@ -27,6 +27,13 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import {
+  ROLE_META,
+  canAccessRoute,
+  getRoleHomePath,
+  getRoleLabel,
+  normalizeUserRole,
+} from "@/lib/roles";
 
 interface AppShellProps {
   user: {
@@ -62,18 +69,57 @@ function setStoredUiMode(next: UiMode) {
   window.dispatchEvent(new Event(UI_MODE_EVENT));
 }
 
-const SIMPLE_NAV = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, match: ["/dashboard"] },
-  { href: "/barcodes", label: "QR & Barcode Studio", icon: QrCode, match: ["/barcodes"] },
+type NavIcon = typeof LayoutDashboard;
+
+interface SimpleNavCandidate {
+  href: string;
+  label: string;
+  shortLabel: string;
+}
+
+interface SimpleNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: NavIcon;
+  match: string[];
+}
+
+interface SimpleNavDef extends SimpleNavItem {
+  candidates?: SimpleNavCandidate[];
+}
+
+const SIMPLE_NAV_DEFS: SimpleNavDef[] = [
+  {
+    href: "/dashboard",
+    label: "Overview",
+    shortLabel: "Home",
+    icon: LayoutDashboard,
+    match: ["/dashboard"],
+  },
+  {
+    href: "/barcodes",
+    label: "QR & Barcode Studio",
+    shortLabel: "QR Studio",
+    icon: QrCode,
+    match: ["/barcodes"],
+  },
   {
     href: "/packing",
     label: "Pack & Lab QC",
+    shortLabel: "Pack / QC",
     icon: PackageCheck,
     match: ["/packing", "/quality", "/opening-stock"],
+    candidates: [
+      { href: "/packing", label: "Pack & Lab QC", shortLabel: "Pack / QC" },
+      { href: "/quality", label: "Lab QC Approval", shortLabel: "Lab QC" },
+      { href: "/opening-stock", label: "Opening Stock", shortLabel: "Opening" },
+    ],
   },
   {
     href: "/dispatch",
     label: "Orders & Dispatch",
+    shortLabel: "Dispatch",
     icon: Truck,
     match: [
       "/orders",
@@ -83,15 +129,63 @@ const SIMPLE_NAV = [
       "/invoices",
       "/returns",
     ],
+    candidates: [
+      { href: "/dispatch", label: "Orders & Dispatch", shortLabel: "Dispatch" },
+      { href: "/dispatch-qc", label: "Gate QC & Returns", shortLabel: "Gate QC" },
+      { href: "/orders", label: "Orders & Invoices", shortLabel: "Orders" },
+      { href: "/invoices", label: "Invoices", shortLabel: "Invoices" },
+      { href: "/returns", label: "Returns", shortLabel: "Returns" },
+    ],
   },
   {
     href: "/stock",
     label: "Stock & Inventory",
+    shortLabel: "Stock",
     icon: Boxes,
     match: ["/stock", "/transfer", "/lots"],
+    candidates: [
+      { href: "/stock", label: "Stock & Inventory", shortLabel: "Stock" },
+      { href: "/transfer", label: "Yard Transfers", shortLabel: "Transfers" },
+      { href: "/lots", label: "Lot Summary", shortLabel: "Lots" },
+    ],
   },
-  { href: "/scanner", label: "Dual Scanner", icon: ScanLine, match: ["/scanner"] },
+  {
+    href: "/scanner",
+    label: "Dual Scanner",
+    shortLabel: "Scan",
+    icon: ScanLine,
+    match: ["/scanner"],
+  },
 ];
+
+function getSimpleNavForRole(role: string): SimpleNavItem[] {
+  const resolved: SimpleNavItem[] = [];
+  for (const item of SIMPLE_NAV_DEFS) {
+    if (item.candidates) {
+      const firstAllowed = item.candidates.find((c) =>
+        canAccessRoute(role, c.href)
+      );
+      if (firstAllowed) {
+        resolved.push({
+          href: firstAllowed.href,
+          label: firstAllowed.label,
+          shortLabel: firstAllowed.shortLabel,
+          icon: item.icon,
+          match: item.match,
+        });
+      }
+    } else if (canAccessRoute(role, item.href)) {
+      resolved.push({
+        href: item.href,
+        label: item.label,
+        shortLabel: item.shortLabel,
+        icon: item.icon,
+        match: item.match,
+      });
+    }
+  }
+  return resolved;
+}
 
 const FULL_NAV_GROUPS = [
   {
@@ -183,11 +277,21 @@ function SidebarContent({
     .slice(0, 2)
     .toUpperCase();
 
+  const normalizedRole = normalizeUserRole(user.role);
+  const simpleNavItems = getSimpleNavForRole(normalizedRole);
+  const fullNavGroups = FULL_NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccessRoute(normalizedRole, item.href)),
+  })).filter((group) => group.items.length > 0);
+  const showSettingsNav = canAccessRoute(normalizedRole, "/settings");
+  const showLogsNav = canAccessRoute(normalizedRole, "/logs");
+  const homeHref = getRoleHomePath(normalizedRole);
+
   return (
     <div className="flex h-full flex-col border-r border-zinc-200/85 bg-white">
       <div className="flex h-16 items-center justify-between border-b border-zinc-200/80 px-4">
         <Link
-          href="/dashboard"
+          href={homeHref}
           onClick={onNavigate}
           className="flex items-center"
         >
@@ -231,7 +335,7 @@ function SidebarContent({
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {uiMode === "simple" ? (
           <div className="space-y-1">
-            {SIMPLE_NAV.map((item) => {
+            {simpleNavItems.map((item) => {
               const Icon = item.icon;
               const active = item.match.some(
                 (m) => pathname === m || pathname.startsWith(`${m}/`)
@@ -256,50 +360,56 @@ function SidebarContent({
                 </Link>
               );
             })}
-            <div className="pt-3">
-              <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
-                Setup &amp; Logs
+            {(showSettingsNav || showLogsNav) && (
+              <div className="pt-3">
+                <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+                  Setup &amp; Logs
+                </div>
+                {showSettingsNav && (
+                  <Link
+                    href="/settings"
+                    onClick={onNavigate}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                      pathname.startsWith("/settings")
+                        ? "bg-teal-50 font-semibold text-teal-800"
+                        : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950"
+                    }`}
+                  >
+                    <Settings2
+                      className={`h-4 w-4 shrink-0 ${
+                        pathname.startsWith("/settings")
+                          ? "text-teal-700"
+                          : "text-zinc-400"
+                      }`}
+                    />
+                    <span>Settings &amp; Team</span>
+                  </Link>
+                )}
+                {showLogsNav && (
+                  <Link
+                    href="/logs"
+                    onClick={onNavigate}
+                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+                      pathname.startsWith("/logs")
+                        ? "bg-teal-50 font-semibold text-teal-800"
+                        : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950"
+                    }`}
+                  >
+                    <Activity
+                      className={`h-4 w-4 shrink-0 ${
+                        pathname.startsWith("/logs")
+                          ? "text-teal-700"
+                          : "text-zinc-400"
+                      }`}
+                    />
+                    <span>Scan Logs</span>
+                  </Link>
+                )}
               </div>
-              <Link
-                href="/settings"
-                onClick={onNavigate}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-                  pathname.startsWith("/settings")
-                    ? "bg-teal-50 font-semibold text-teal-800"
-                    : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950"
-                }`}
-              >
-                <Settings2
-                  className={`h-4 w-4 shrink-0 ${
-                    pathname.startsWith("/settings")
-                      ? "text-teal-700"
-                      : "text-zinc-400"
-                  }`}
-                />
-                <span>Settings &amp; Team</span>
-              </Link>
-              <Link
-                href="/logs"
-                onClick={onNavigate}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-                  pathname.startsWith("/logs")
-                    ? "bg-teal-50 font-semibold text-teal-800"
-                    : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950"
-                }`}
-              >
-                <Activity
-                  className={`h-4 w-4 shrink-0 ${
-                    pathname.startsWith("/logs")
-                      ? "text-teal-700"
-                      : "text-zinc-400"
-                  }`}
-                />
-                <span>Scan Logs</span>
-              </Link>
-            </div>
+            )}
           </div>
         ) : (
-          FULL_NAV_GROUPS.map((group) => (
+          fullNavGroups.map((group) => (
             <div key={group.title}>
               <div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
                 {group.title}
@@ -347,8 +457,8 @@ function SidebarContent({
               <div className="truncate text-xs font-semibold text-zinc-900">
                 {user.name}
               </div>
-              <div className="truncate text-[10px] uppercase tracking-wider text-zinc-500">
-                {user.role}
+              <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                {getRoleLabel(user.role)}
               </div>
             </div>
           </div>
@@ -403,13 +513,30 @@ export function AppShell({ user, children }: AppShellProps) {
       (t) => pathname === t.href || pathname.startsWith(`${t.href}/`)
     )
   );
+  const normalizedRole = normalizeUserRole(user.role);
+  const roleMeta = ROLE_META[normalizedRole];
+  const canUseQrStudio = canAccessRoute(normalizedRole, "/barcodes");
+  const simpleNavItems = getSimpleNavForRole(normalizedRole);
+  const mobileBarItems = simpleNavItems
+    .filter((item) => item.href !== "/scanner")
+    .slice(0, 4);
+  const mobileGridColsMap: Record<number, string> = {
+    2: "grid-cols-2",
+    3: "grid-cols-3",
+    4: "grid-cols-4",
+    5: "grid-cols-5",
+  };
+  const mobileGridClass =
+    mobileGridColsMap[Math.min(5, mobileBarItems.length + 1)] ?? "grid-cols-5";
+
   const visibleHubTabs = activeHub
     ? activeHub.tabs.filter(
         (t) =>
-          uiMode === "full" ||
-          t.simple ||
-          pathname === t.href ||
-          pathname.startsWith(`${t.href}/`)
+          canAccessRoute(normalizedRole, t.href) &&
+          (uiMode === "full" ||
+            t.simple ||
+            pathname === t.href ||
+            pathname.startsWith(`${t.href}/`))
       )
     : [];
 
@@ -481,17 +608,24 @@ export function AppShell({ user, children }: AppShellProps) {
                   <span className="font-semibold text-zinc-900">
                     {currentItem?.label ?? "Operations"}
                   </span>
+                  {roleMeta.readOnly && (
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                      Read-Only View
+                    </span>
+                  )}
                 </div>
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
-                <Link
-                  href="/barcodes"
-                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700"
-                >
-                  <QrCode className="h-3.5 w-3.5 text-teal-700" />
-                  <span>Studio</span>
-                </Link>
+                {canUseQrStudio && (
+                  <Link
+                    href="/barcodes"
+                    className="inline-flex h-10 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-700"
+                  >
+                    <QrCode className="h-3.5 w-3.5 text-teal-700" />
+                    <span>Studio</span>
+                  </Link>
+                )}
                 <Link
                   href="/scanner"
                   className="inline-flex h-10 items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white shadow-xs"
@@ -513,13 +647,15 @@ export function AppShell({ user, children }: AppShellProps) {
                   className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pl-8 pr-3 text-base text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-teal-600 focus:bg-white focus:ring-2 focus:ring-teal-600/15 sm:min-h-0 sm:text-xs"
                 />
               </form>
-              <Link
-                href="/barcodes"
-                className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:inline-flex"
-              >
-                <QrCode className="h-3.5 w-3.5 text-teal-700" />
-                <span>QR Studio</span>
-              </Link>
+              {canUseQrStudio && (
+                <Link
+                  href="/barcodes"
+                  className="hidden shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:inline-flex"
+                >
+                  <QrCode className="h-3.5 w-3.5 text-teal-700" />
+                  <span>QR Studio</span>
+                </Link>
+              )}
               <Link
                 href="/scanner"
                 className="hidden shrink-0 items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 sm:inline-flex"
@@ -564,20 +700,12 @@ export function AppShell({ user, children }: AppShellProps) {
           aria-label="Mobile quick navigation"
           className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/90 bg-white/95 backdrop-blur lg:hidden print:hidden"
         >
-          <div className="grid grid-cols-5">
-            {SIMPLE_NAV.slice(0, 4).map((item) => {
+          <div className={`grid ${mobileGridClass}`}>
+            {mobileBarItems.map((item) => {
               const Icon = item.icon;
               const active = item.match.some(
                 (m) => pathname === m || pathname.startsWith(`${m}/`)
               );
-              const shortLabel =
-                item.href === "/dashboard"
-                  ? "Home"
-                  : item.href === "/barcodes"
-                    ? "QR Studio"
-                    : item.href === "/packing"
-                      ? "Pack / QC"
-                      : "Dispatch";
               return (
                 <Link
                   key={item.href}
@@ -589,7 +717,7 @@ export function AppShell({ user, children }: AppShellProps) {
                   <Icon
                     className={`h-4 w-4 ${active ? "text-teal-700" : "text-zinc-400"}`}
                   />
-                  <span className="truncate">{shortLabel}</span>
+                  <span className="truncate">{item.shortLabel}</span>
                 </Link>
               );
             })}

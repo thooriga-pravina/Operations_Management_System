@@ -1,14 +1,13 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { InvoicesClient } from "@/components/InvoicesClient";
 import { prisma } from "@/lib/prisma";
 import { computePoSupplyRows } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function InvoicesContent() {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/invoices");
+  if (restrictedView) return restrictedView;
 
   const [batches, poRows, customers, attachments] = await Promise.all([
     prisma.dispatchBatch.findMany({

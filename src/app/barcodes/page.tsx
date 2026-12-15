@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { BarcodesClient } from "@/components/BarcodesClient";
 import { prisma } from "@/lib/prisma";
@@ -7,11 +6,11 @@ import {
   getBagAllocationMaps,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function BarcodesContent() {
-  await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/barcodes");
+  if (restrictedView) return restrictedView;
   const [master, tokens, bags, { allocatedByBagId, approvedByBagId }] =
     await Promise.all([
       getMasterSnapshot(),
