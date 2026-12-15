@@ -51,8 +51,15 @@ async function PublicQrContent({
         <main className="flex min-h-screen items-center justify-center bg-[#f4f5f7] p-4">
           <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
             <div className="border-b border-zinc-100 bg-zinc-950 px-6 py-5 text-white">
+              <div className="mb-3 inline-block rounded-xl bg-white px-3 py-1.5 shadow-xs">
+                <img
+                  src="/easternbulk-logo.png"
+                  alt="EasternBulk Lime Products Private Limited"
+                  className="h-7 w-auto object-contain"
+                />
+              </div>
               <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-400">
-                CHEMEMAN • QUICKLIME
+                {master.publicBrandTitle || "EASTERNBULK • QUICKLIME"}
               </div>
               <div className="mt-1 font-mono text-xl font-bold tracking-tight">
                 Bag {preGenerated.barcodeNo}
@@ -169,9 +176,16 @@ async function PublicQrContent({
     <main className="flex min-h-screen items-center justify-center bg-[#f4f5f7] px-4 py-8">
       <div className="w-full max-w-md overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
         <div className="bg-zinc-950 px-6 py-5 text-white">
+          <div className="mb-3 inline-block rounded-xl bg-white px-3 py-1.5 shadow-xs">
+            <img
+              src="/easternbulk-logo.png"
+              alt="EasternBulk Lime Products Private Limited"
+              className="h-7 w-auto object-contain"
+            />
+          </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-400">
-              {master.publicBrandTitle || "QUICKLIME • VERIFIED PRODUCT"}
+              {master.publicBrandTitle || "EASTERNBULK • QUICKLIME"}
             </span>
             {show.has("quality") && (
               <span

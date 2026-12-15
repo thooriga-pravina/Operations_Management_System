@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   ArrowRightLeft,
-  Barcode,
   Boxes,
   CalendarClock,
   CheckSquare,
@@ -186,23 +185,17 @@ function SidebarContent({
 
   return (
     <div className="flex h-full flex-col border-r border-zinc-200/85 bg-white">
-      <div className="flex h-14 items-center justify-between border-b border-zinc-200/80 px-4">
+      <div className="flex h-16 items-center justify-between border-b border-zinc-200/80 px-4">
         <Link
           href="/dashboard"
           onClick={onNavigate}
-          className="flex items-center gap-2.5"
+          className="flex items-center"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-700 text-white shadow-xs">
-            <Barcode className="h-4 w-4" />
-          </span>
-          <div>
-            <div className="text-sm font-bold tracking-tight text-zinc-950">
-              LimeTrace
-            </div>
-            <div className="text-[10px] font-medium text-zinc-500">
-              Quicklime Ops
-            </div>
-          </div>
+          <img
+            src="/easternbulk-logo.png"
+            alt="EasternBulk Lime Products Private Limited"
+            className="h-10 w-auto max-w-[205px] object-contain"
+          />
         </Link>
       </div>
 

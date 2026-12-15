@@ -273,9 +273,9 @@ export type PublicFieldKey = (typeof PUBLIC_FIELD_OPTIONS)[number]["key"];
 export const DEFAULT_PUBLIC_FIELDS: PublicFieldKey[] =
   PUBLIC_FIELD_OPTIONS.map((f) => f.key);
 
-export const DEFAULT_PUBLIC_BRAND_TITLE = "CHEMEMAN • QUICKLIME";
+export const DEFAULT_PUBLIC_BRAND_TITLE = "EASTERNBULK • QUICKLIME";
 export const DEFAULT_PUBLIC_FOOTER_NOTE =
-  "CHEMEMAN • Pure Solutions. Stronger Tomorrow.";
+  "EasternBulk Lime Products Private Limited";
 
 const VALID_PUBLIC_FIELD_SET = new Set<string>(DEFAULT_PUBLIC_FIELDS);
 

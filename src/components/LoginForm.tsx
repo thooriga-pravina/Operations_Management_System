@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, QrCode, ShieldCheck } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
 
 export function LoginForm({
   showDemoCredentials = false,
@@ -51,12 +51,15 @@ export function LoginForm({
   return (
     <div className="w-full max-w-md rounded-3xl border border-zinc-200/90 bg-white p-8 shadow-sm">
       <div className="mb-7">
-        <div className="inline-flex items-center gap-2 rounded-xl bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 lg:hidden">
-          <QrCode className="h-3.5 w-3.5" />
-          LimeTrace Ops
+        <div className="mb-3 lg:hidden">
+          <img
+            src="/easternbulk-logo.png"
+            alt="EasternBulk Lime Products Private Limited"
+            className="h-9 w-auto object-contain"
+          />
         </div>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-zinc-950 lg:mt-0">
-          Sign in to LimeTrace
+          Sign in to EasternBulk Ops
         </h1>
         <p className="mt-1 text-sm text-zinc-500">
           Internal team workspace for QR traceability &amp; plant dispatch

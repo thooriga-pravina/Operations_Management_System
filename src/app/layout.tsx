@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LimeTrace Ops — Quicklime Traceability & Dispatch Platform",
+  title: "EasternBulk Lime Products — Quicklime Traceability & Dispatch",
   description:
-    "Industrial Quicklime operations, FIFO shelf-life intelligence, batch QC, and dual-view customer QR & Code 128 barcode traceability.",
+    "EasternBulk Lime Products Private Limited — Quicklime operations, FIFO shelf-life intelligence, batch QC, and dual-view QR traceability.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

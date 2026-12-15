@@ -379,7 +379,7 @@ export function SettingsClient({
                 type="url"
                 value={defaultPublicRedirectUrl}
                 onChange={(e) => setDefaultPublicRedirectUrl(e.target.value)}
-                placeholder="https://chememan.com"
+                placeholder="https://easternbulk.com"
                 className={ui.input}
               />
             </div>

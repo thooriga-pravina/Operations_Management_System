@@ -329,9 +329,16 @@ function PhoneQrPreview({
           ) : (
             <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
               <div className="bg-zinc-950 px-3 py-2.5 text-white">
+                <div className="mb-1.5 inline-block rounded-md bg-white px-2 py-0.5">
+                  <img
+                    src="/easternbulk-logo.png"
+                    alt="EasternBulk"
+                    className="h-4 w-auto object-contain"
+                  />
+                </div>
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-[8px] font-bold uppercase tracking-wider text-teal-400">
-                    {brandTitle || "YOUR BRAND"}
+                    {brandTitle || "EASTERNBULK • QUICKLIME"}
                   </span>
                   {show.has("quality") && (
                     <span className="shrink-0 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[8px] font-semibold text-emerald-300">
@@ -1231,7 +1238,7 @@ export function BarcodesClient({
                           type="text"
                           value={globalBrandTitle}
                           onChange={(e) => setGlobalBrandTitle(e.target.value)}
-                          placeholder="e.g. THOORIGAI QUICKLIME"
+                          placeholder="e.g. EASTERNBULK • QUICKLIME"
                           className={ui.input}
                         />
                       </div>
@@ -1243,7 +1250,7 @@ export function BarcodesClient({
                           type="text"
                           value={globalFooterNote}
                           onChange={(e) => setGlobalFooterNote(e.target.value)}
-                          placeholder="e.g. Pure Solutions • +91 98..."
+                          placeholder="e.g. EasternBulk Lime Products Private Limited"
                           className={ui.input}
                         />
                       </div>

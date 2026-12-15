@@ -63,20 +63,19 @@ export function BagLabelModal({
         {/* Printable Dual Label for Jumbo Bag */}
         <div className="rounded-2xl border-2 border-zinc-900 bg-white p-5 text-zinc-950 print:border print:p-4">
           <div className="grid items-center gap-4 border-b border-zinc-200 pb-4 sm:grid-cols-2">
-            <div className="text-center sm:text-left">
-              <div className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">
-                CHEMEMAN • QUICKLIME DIVISION
-              </div>
-              <div className="mt-1 text-2xl font-black tracking-tight text-zinc-950">
-                QUICKLIME
-              </div>
-              <div className="mt-0.5 text-[10px] font-semibold tracking-widest text-zinc-500">
-                PURE SOLUTIONS. STRONGER TOMORROW.
+            <div className="flex flex-col items-center sm:items-start">
+              <img
+                src="/easternbulk-logo.png"
+                alt="EasternBulk Lime Products Private Limited"
+                className="h-11 w-auto object-contain"
+              />
+              <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-600">
+                QUICKLIME DIVISION • VERIFIED PRODUCT
               </div>
             </div>
             <div className="rounded-xl bg-zinc-950 px-4 py-3 text-center text-white">
               <div className="text-base font-black tracking-wider">
-                CHEMEMAN CERTIFIED
+                EASTERNBULK CERTIFIED
               </div>
               <div className="mt-0.5 text-[11px] font-medium text-teal-300">
                 Dual-Code Verified Bag Label

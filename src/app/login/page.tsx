@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { QrCode, ShieldCheck, ScanLine, Truck } from "lucide-react";
+import { ShieldCheck, ScanLine, Truck } from "lucide-react";
 import { LoginForm } from "@/components/LoginForm";
 
 export default function LoginPage() {
@@ -11,15 +11,16 @@ export default function LoginPage() {
     <main className="grid min-h-screen bg-[#f7f8fa] lg:grid-cols-2">
       {/* Left Brand Showcase Panel */}
       <section className="hidden flex-col justify-between bg-zinc-950 p-10 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white">
-            <QrCode className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="text-base font-bold tracking-tight">LimeTrace</div>
-            <div className="text-xs text-zinc-400">
-              Quicklime Operations &amp; Traceability Platform
-            </div>
+        <div className="space-y-2.5">
+          <div className="inline-block rounded-2xl bg-white px-4 py-2.5 shadow-sm">
+            <img
+              src="/easternbulk-logo.png"
+              alt="EasternBulk Lime Products Private Limited"
+              className="h-10 w-auto object-contain"
+            />
+          </div>
+          <div className="text-xs text-zinc-400">
+            Quicklime Operations &amp; Dual-View Traceability Platform
           </div>
         </div>
 

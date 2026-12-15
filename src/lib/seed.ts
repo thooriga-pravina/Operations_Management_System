@@ -20,7 +20,7 @@ const SAMPLE_ASSETS: Array<{
 }> = [
   {
     id: "sample-brand-showcase",
-    label: "CHEMEMAN Quicklime Showcase",
+    label: "EasternBulk Quicklime Showcase",
     storageKey: "sample-brand-showcase.svg",
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
   <defs>
@@ -34,9 +34,9 @@ const SAMPLE_ASSETS: Array<{
   <circle cx="400" cy="310" r="140" fill="#ffffff" fill-opacity="0.1" stroke="#93c5fd" stroke-width="10"/>
   <polygon points="400,205 495,380 305,380" fill="none" stroke="#ffffff" stroke-width="16" stroke-linejoin="round"/>
   <text x="400" y="545" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="62" font-weight="900" letter-spacing="4">QUICKLIME</text>
-  <text x="400" y="605" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">PURE SOLUTIONS. STRONGER TOMORROW.</text>
+  <text x="400" y="605" text-anchor="middle" fill="#bfdbfe" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">LIME PRODUCTS PRIVATE LIMITED</text>
   <rect x="170" y="690" width="460" height="82" rx="18" fill="#ffffff" fill-opacity="0.15" stroke="#ffffff" stroke-opacity="0.35"/>
-  <text x="400" y="741" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="800" letter-spacing="2">CHEMEMAN CERTIFIED</text>
+  <text x="400" y="741" text-anchor="middle" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="800" letter-spacing="2">EASTERNBULK CERTIFIED</text>
   <text x="400" y="885" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="22">Verified Industrial Quicklime Bag</text>
 </svg>`,
   },
