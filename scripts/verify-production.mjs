@@ -830,7 +830,6 @@ async function verifyCustomExpiryAndSettingsQrMove(baseUrl, cookie) {
         barcodeNo: testBarcode,
         qrToken: testQrToken,
         status: "UNUSED",
-        label: "E2E Expiry Check",
       },
     });
 
