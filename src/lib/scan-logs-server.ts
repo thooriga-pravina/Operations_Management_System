@@ -3,12 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { normalizeBarcode } from "@/lib/quicklime";
 import {
   getPlantYmd,
-  isValidYmd,
   normalizeTzOffsetMinutes,
+  normalizeYmdPair,
+  parseLocalDateRangeBetweenUtc,
   parseLocalDateRangeUtc,
 } from "@/lib/scan-request-meta";
 
-export type ScanPreset = "all" | "today" | "yesterday" | "7d" | "date";
+export type ScanPreset = "all" | "today" | "yesterday" | "7d" | "date" | "range";
 export type ScanRoleFilter = "all" | "public" | "staff";
 export type ScanCodeTypeFilter = "all" | "qr" | "barcode";
 
@@ -69,7 +70,11 @@ export interface ScanLogsResponseData {
     bag: string;
     scanPreset: ScanPreset;
     scanDate: string;
+    scanFrom: string;
+    scanTo: string;
     packedDate: string;
+    packedFrom: string;
+    packedTo: string;
     role: ScanRoleFilter;
     codeType: ScanCodeTypeFilter;
     q: string;
@@ -81,7 +86,11 @@ export interface QueryScanLogsInput {
   bag?: string | null;
   scanPreset?: string | null;
   scanDate?: string | null;
+  scanFrom?: string | null;
+  scanTo?: string | null;
   packedDate?: string | null;
+  packedFrom?: string | null;
+  packedTo?: string | null;
   role?: string | null;
   codeType?: string | null;
   q?: string | null;
@@ -96,19 +105,27 @@ function normalizeBagFilter(raw?: string | null): string {
 
 function normalizePreset(
   rawPreset?: string | null,
-  rawScanDate?: string | null
-): { scanPreset: ScanPreset; scanDate: string } {
-  const validDate = isValidYmd(rawScanDate) ? rawScanDate : "";
+  rawScanDate?: string | null,
+  rawScanFrom?: string | null,
+  rawScanTo?: string | null
+): { scanPreset: ScanPreset; scanFrom: string; scanTo: string } {
+  const pair = normalizeYmdPair(rawScanFrom, rawScanTo, rawScanDate);
   const presetLower = (rawPreset ?? "").trim().toLowerCase();
 
-  if (presetLower === "today") return { scanPreset: "today", scanDate: "" };
+  if (presetLower === "today") return { scanPreset: "today", scanFrom: "", scanTo: "" };
   if (presetLower === "yesterday") {
-    return { scanPreset: "yesterday", scanDate: "" };
+    return { scanPreset: "yesterday", scanFrom: "", scanTo: "" };
   }
-  if (presetLower === "7d") return { scanPreset: "7d", scanDate: "" };
-  if (presetLower === "all") return { scanPreset: "all", scanDate: "" };
-  if (validDate) return { scanPreset: "date", scanDate: validDate };
-  return { scanPreset: "all", scanDate: "" };
+  if (presetLower === "7d") return { scanPreset: "7d", scanFrom: "", scanTo: "" };
+  if (presetLower === "all") return { scanPreset: "all", scanFrom: "", scanTo: "" };
+  if (pair) {
+    return {
+      scanPreset: pair.from === pair.to ? "date" : "range",
+      scanFrom: pair.from,
+      scanTo: pair.to,
+    };
+  }
+  return { scanPreset: "all", scanFrom: "", scanTo: "" };
 }
 
 function normalizeRole(raw?: string | null): ScanRoleFilter {
@@ -146,11 +163,20 @@ export async function queryScanLogs(
   const sevenDaysStartDate = getPlantYmd(tzOffset, 6);
 
   const bag = normalizeBagFilter(input.bag);
-  const { scanPreset, scanDate } = normalizePreset(
+  const { scanPreset, scanFrom, scanTo } = normalizePreset(
     input.scanPreset,
-    input.scanDate
+    input.scanDate,
+    input.scanFrom,
+    input.scanTo
   );
-  const packedDate = isValidYmd(input.packedDate) ? input.packedDate : "";
+  const packedPair = normalizeYmdPair(
+    input.packedFrom,
+    input.packedTo,
+    input.packedDate
+  );
+  const packedFrom = packedPair?.from ?? "";
+  const packedTo = packedPair?.to ?? "";
+  const packedDate = packedPair && packedFrom === packedTo ? packedFrom : "";
   const role = normalizeRole(input.role);
   const codeType = normalizeCodeType(input.codeType);
   const q = (input.q ?? "").trim();
@@ -166,23 +192,34 @@ export async function queryScanLogs(
   if (codeType !== "all") {
     conditions.push({ codeType });
   }
-  if (packedDate) {
-    conditions.push({ bag: { is: { packedDate } } });
+  if (packedPair) {
+    conditions.push({
+      bag: {
+        is:
+          packedFrom === packedTo
+            ? { packedDate: packedFrom }
+            : { packedDate: { gte: packedFrom, lte: packedTo } },
+      },
+    });
   }
 
   let scanRange: { gte: Date; lt: Date } | null = null;
-  let effectiveScanDate = scanDate;
+  let effectiveScanFrom = scanFrom;
+  let effectiveScanTo = scanTo;
   if (scanPreset === "today") {
     scanRange = parseLocalDateRangeUtc(todayDate, tzOffset, 1);
-    effectiveScanDate = todayDate;
+    effectiveScanFrom = todayDate;
+    effectiveScanTo = todayDate;
   } else if (scanPreset === "yesterday") {
     scanRange = parseLocalDateRangeUtc(yesterdayDate, tzOffset, 1);
-    effectiveScanDate = yesterdayDate;
+    effectiveScanFrom = yesterdayDate;
+    effectiveScanTo = yesterdayDate;
   } else if (scanPreset === "7d") {
     scanRange = parseLocalDateRangeUtc(sevenDaysStartDate, tzOffset, 7);
-    effectiveScanDate = "";
-  } else if (scanPreset === "date" && scanDate) {
-    scanRange = parseLocalDateRangeUtc(scanDate, tzOffset, 1);
+    effectiveScanFrom = sevenDaysStartDate;
+    effectiveScanTo = todayDate;
+  } else if ((scanPreset === "date" || scanPreset === "range") && scanFrom && scanTo) {
+    scanRange = parseLocalDateRangeBetweenUtc(scanFrom, scanTo, tzOffset);
   }
   if (scanRange) {
     conditions.push({ scannedAt: scanRange });
@@ -393,8 +430,19 @@ export async function queryScanLogs(
     appliedFilters: {
       bag,
       scanPreset,
-      scanDate: effectiveScanDate,
+      scanDate:
+        scanPreset === "date" && effectiveScanFrom === effectiveScanTo
+          ? effectiveScanFrom
+          : scanPreset === "today"
+            ? todayDate
+            : scanPreset === "yesterday"
+              ? yesterdayDate
+              : "",
+      scanFrom: effectiveScanFrom,
+      scanTo: effectiveScanTo,
       packedDate,
+      packedFrom,
+      packedTo,
       role,
       codeType,
       q,

@@ -36,6 +36,7 @@ import type {
   ScanPreset,
   ScanRoleFilter,
 } from "@/lib/scan-logs-server";
+import { DateRangeCalendarPicker } from "@/components/DateRangeCalendarPicker";
 import {
   KpiCard,
   PageHeader,
@@ -128,8 +129,10 @@ function CodeTypeBadge({ codeType }: { codeType: string }) {
 interface FilterDraft {
   bag: string;
   scanPreset: ScanPreset;
-  scanDate: string;
-  packedDate: string;
+  scanFrom: string;
+  scanTo: string;
+  packedFrom: string;
+  packedTo: string;
   role: ScanRoleFilter;
   codeType: ScanCodeTypeFilter;
   q: string;
@@ -138,13 +141,24 @@ interface FilterDraft {
 function buildSearchParams(filters: FilterDraft): URLSearchParams {
   const sp = new URLSearchParams();
   if (filters.bag) sp.set("bag", filters.bag);
-  if (filters.scanPreset === "date" && filters.scanDate) {
+  if (filters.scanPreset === "range" && filters.scanFrom && filters.scanTo) {
+    sp.set("scanPreset", "range");
+    sp.set("scanFrom", filters.scanFrom);
+    sp.set("scanTo", filters.scanTo);
+  } else if (filters.scanPreset === "date" && filters.scanFrom) {
     sp.set("scanPreset", "date");
-    sp.set("scanDate", filters.scanDate);
+    sp.set("scanDate", filters.scanFrom);
   } else if (filters.scanPreset !== "all") {
     sp.set("scanPreset", filters.scanPreset);
   }
-  if (filters.packedDate) sp.set("packedDate", filters.packedDate);
+  if (filters.packedFrom && filters.packedTo) {
+    if (filters.packedFrom === filters.packedTo) {
+      sp.set("packedDate", filters.packedFrom);
+    } else {
+      sp.set("packedFrom", filters.packedFrom);
+      sp.set("packedTo", filters.packedTo);
+    }
+  }
   if (filters.role !== "all") sp.set("role", filters.role);
   if (filters.codeType !== "all") sp.set("codeType", filters.codeType);
   if (filters.q.trim()) sp.set("q", filters.q.trim());
@@ -160,8 +174,10 @@ export function LogsClient({
   const [filters, setFilters] = useState<FilterDraft>({
     bag: initialData.appliedFilters.bag,
     scanPreset: initialData.appliedFilters.scanPreset,
-    scanDate: initialData.appliedFilters.scanDate,
-    packedDate: initialData.appliedFilters.packedDate,
+    scanFrom: initialData.appliedFilters.scanFrom,
+    scanTo: initialData.appliedFilters.scanTo,
+    packedFrom: initialData.appliedFilters.packedFrom,
+    packedTo: initialData.appliedFilters.packedTo,
     role: initialData.appliedFilters.role,
     codeType: initialData.appliedFilters.codeType,
     q: initialData.appliedFilters.q,
@@ -241,7 +257,7 @@ export function LogsClient({
   const hasActiveFilters = Boolean(
     filters.bag ||
       filters.scanPreset !== "all" ||
-      filters.packedDate ||
+      filters.packedFrom ||
       filters.role !== "all" ||
       filters.codeType !== "all" ||
       filters.q
@@ -251,8 +267,10 @@ export function LogsClient({
     const clean: FilterDraft = {
       bag: "",
       scanPreset: "all",
-      scanDate: "",
-      packedDate: "",
+      scanFrom: "",
+      scanTo: "",
+      packedFrom: "",
+      packedTo: "",
       role: "all",
       codeType: "all",
       q: "",
@@ -271,14 +289,24 @@ export function LogsClient({
       parts.push("Scanned Yesterday");
     } else if (filters.scanPreset === "7d") {
       parts.push("Scanned in Last 7 Days");
-    } else if (filters.scanPreset === "date" && filters.scanDate) {
-      parts.push(`Scanned on ${fmtDateGB(filters.scanDate)}`);
+    } else if (filters.scanPreset === "range" && filters.scanFrom && filters.scanTo) {
+      parts.push(
+        `Scanned ${fmtDateGB(filters.scanFrom)} – ${fmtDateGB(filters.scanTo)}`
+      );
+    } else if (filters.scanPreset === "date" && filters.scanFrom) {
+      parts.push(`Scanned on ${fmtDateGB(filters.scanFrom)}`);
     } else {
       parts.push("All Scan Dates");
     }
 
-    if (filters.packedDate) {
-      parts.push(`Bags Packed on ${fmtDateGB(filters.packedDate)}`);
+    if (filters.packedFrom) {
+      if (filters.packedTo && filters.packedTo !== filters.packedFrom) {
+        parts.push(
+          `Bags Packed ${fmtDateGB(filters.packedFrom)} – ${fmtDateGB(filters.packedTo)}`
+        );
+      } else {
+        parts.push(`Bags Packed on ${fmtDateGB(filters.packedFrom)}`);
+      }
     }
     if (filters.role !== "all") {
       parts.push(filters.role === "public" ? "Customers Only" : "Staff Only");
@@ -452,7 +480,11 @@ export function LogsClient({
                     key={val}
                     type="button"
                     onClick={() =>
-                      applyFilterPatch({ scanPreset: val, scanDate: "" })
+                      applyFilterPatch({
+                        scanPreset: val,
+                        scanFrom: "",
+                        scanTo: "",
+                      })
                     }
                     className={`rounded-lg px-2.5 py-1 font-semibold transition ${
                       filters.scanPreset === val
@@ -464,34 +496,31 @@ export function LogsClient({
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="Pick scan date"
-                  value={filters.scanPreset === "date" ? filters.scanDate : ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    applyFilterPatch(
-                      val
-                        ? { scanPreset: "date", scanDate: val }
-                        : { scanPreset: "all", scanDate: "" }
-                    );
-                  }}
-                  className="min-h-[36px] rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-900 outline-none focus:border-teal-600"
-                />
-                {filters.scanPreset === "date" && filters.scanDate && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      applyFilterPatch({ scanPreset: "all", scanDate: "" })
-                    }
-                    title="Clear picked scan date"
-                    className="rounded-lg border border-zinc-200 p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
+              <DateRangeCalendarPicker
+                from={filters.scanFrom}
+                to={filters.scanTo}
+                active={
+                  filters.scanPreset === "date" ||
+                  filters.scanPreset === "range"
+                }
+                todayYmd={summary.todayDate}
+                placeholder="Calendar Range"
+                align="left"
+                onApplyRange={(from, to) =>
+                  applyFilterPatch({
+                    scanPreset: from === to ? "date" : "range",
+                    scanFrom: from,
+                    scanTo: to,
+                  })
+                }
+                onClear={() =>
+                  applyFilterPatch({
+                    scanPreset: "all",
+                    scanFrom: "",
+                    scanTo: "",
+                  })
+                }
+              />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -499,25 +528,26 @@ export function LogsClient({
                 <Package className="h-3.5 w-3.5 text-teal-700" />
                 Bag Packed Date:
               </span>
-              <input
-                type="date"
-                aria-label="Filter by bag packed date"
-                value={filters.packedDate}
-                onChange={(e) =>
-                  applyFilterPatch({ packedDate: e.target.value })
+              <DateRangeCalendarPicker
+                from={filters.packedFrom}
+                to={filters.packedTo}
+                active={Boolean(filters.packedFrom)}
+                todayYmd={summary.todayDate}
+                placeholder="Pick Packed Date / Range"
+                align="right"
+                onApplyRange={(from, to) =>
+                  applyFilterPatch({
+                    packedFrom: from,
+                    packedTo: to,
+                  })
                 }
-                className="min-h-[36px] rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-900 outline-none focus:border-teal-600"
+                onClear={() =>
+                  applyFilterPatch({
+                    packedFrom: "",
+                    packedTo: "",
+                  })
+                }
               />
-              {filters.packedDate && (
-                <button
-                  type="button"
-                  onClick={() => applyFilterPatch({ packedDate: "" })}
-                  title="Clear bag packed date"
-                  className="rounded-lg border border-zinc-200 p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
             </div>
           </div>
 
@@ -602,7 +632,8 @@ export function LogsClient({
           onClick={() =>
             applyFilterPatch({
               scanPreset: filters.scanPreset === "today" ? "all" : "today",
-              scanDate: "",
+              scanFrom: "",
+              scanTo: "",
             })
           }
           icon={<Calendar className="h-4 w-4" />}
@@ -725,7 +756,10 @@ export function LogsClient({
                       <button
                         type="button"
                         onClick={() =>
-                          applyFilterPatch({ packedDate: row.bagPackedDate || "" })
+                          applyFilterPatch({
+                            packedFrom: row.bagPackedDate || "",
+                            packedTo: row.bagPackedDate || "",
+                          })
                         }
                         className="font-medium text-teal-700 hover:underline"
                       >
@@ -803,7 +837,8 @@ export function LogsClient({
                                 type="button"
                                 onClick={() =>
                                   applyFilterPatch({
-                                    packedDate: row.bagPackedDate || "",
+                                    packedFrom: row.bagPackedDate || "",
+                                    packedTo: row.bagPackedDate || "",
                                   })
                                 }
                                 title="Filter scans for bags packed on this date"

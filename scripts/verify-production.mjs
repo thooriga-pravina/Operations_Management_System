@@ -501,6 +501,27 @@ async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
       `Expected 0 logs on scanDate=2025-01-01, got ${emptyDateJson.logs?.length}`
     );
 
+    // 5b. Verify multi-day Scan Date Range & multi-day Packed Date Range
+    const istToday = new Date(Date.now() + 330 * 60_000)
+      .toISOString()
+      .slice(0, 10);
+    const istYesterday = new Date(Date.now() + 330 * 60_000 - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const rangeLogsRes = await timedFetch(
+      `${baseUrl}/api/logs?bag=${testBarcode}&scanPreset=range&scanFrom=${istYesterday}&scanTo=${istToday}&packedFrom=2026-11-15&packedTo=2026-11-20&tzOffset=330`,
+      { headers: authHeaders }
+    );
+    const rangeJson = JSON.parse(rangeLogsRes.text);
+    assert(
+      rangeLogsRes.res.status === 200 &&
+        rangeJson.logs?.length === 2 &&
+        rangeJson.appliedFilters?.scanPreset === "range" &&
+        rangeJson.appliedFilters?.packedFrom === "2026-11-15" &&
+        rangeJson.appliedFilters?.packedTo === "2026-11-20",
+      `Multi-day scan/packed range failed: ${rangeLogsRes.text}`
+    );
+
     // 6. Verify SSR /logs?bag=Z9998 drilldown HTML renders cleanly
     const pageRes = await timedFetch(
       `${baseUrl}/logs?bag=${encodeURIComponent(testBarcode)}`,
@@ -512,7 +533,7 @@ async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
     );
 
     console.log(
-      `[PASS] Scan Logs Drilldown & Calendars: bag=${testBarcode} drilldown, readable iPhone UA, geo capture (${pubRow.geoCity || "local"}/${pubRow.geoCountry || "-"}), today & packedDate filters verified.`
+      `[PASS] Scan Logs Drilldown & Multi-Day Calendars: bag=${testBarcode} drilldown, readable iPhone UA, geo capture (${pubRow.geoCity || "local"}/${pubRow.geoCountry || "-"}), today, packedDate & multi-day range filters verified.`
     );
   } finally {
     await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });

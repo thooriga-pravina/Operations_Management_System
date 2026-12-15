@@ -51,6 +51,52 @@ export function parseLocalDateRangeUtc(
 }
 
 /**
+ * Orders a pair of YYYY-MM-DD dates (accepts reversed or single date) into a normalized inclusive range.
+ */
+export function normalizeYmdPair(
+  rawFrom?: string | null,
+  rawTo?: string | null,
+  rawSingle?: string | null
+): { from: string; to: string } | null {
+  const validFrom = isValidYmd(rawFrom) ? rawFrom : "";
+  const validTo = isValidYmd(rawTo) ? rawTo : "";
+  const validSingle = isValidYmd(rawSingle) ? rawSingle : "";
+
+  if (validFrom && validTo) {
+    return validFrom <= validTo
+      ? { from: validFrom, to: validTo }
+      : { from: validTo, to: validFrom };
+  }
+  const single = validFrom || validTo || validSingle;
+  return single ? { from: single, to: single } : null;
+}
+
+/**
+ * Converts an inclusive [fromYmd, toYmd] local range in `offsetMinutes` into [startUtc, endExclusiveUtc).
+ */
+export function parseLocalDateRangeBetweenUtc(
+  fromYmd: string,
+  toYmd: string,
+  offsetMinutes = PLANT_TZ_OFFSET_MINUTES
+): { gte: Date; lt: Date; from: string; to: string; days: number } | null {
+  const pair = normalizeYmdPair(fromYmd, toYmd);
+  if (!pair) return null;
+  const startMidnight = Date.parse(`${pair.from}T00:00:00.000Z`);
+  const endMidnight = Date.parse(`${pair.to}T00:00:00.000Z`);
+  if (Number.isNaN(startMidnight) || Number.isNaN(endMidnight)) return null;
+  const startMs = startMidnight - offsetMinutes * 60_000;
+  const endExclusiveMs = endMidnight - offsetMinutes * 60_000 + 86_400_000;
+  const days = Math.round((endMidnight - startMidnight) / 86_400_000) + 1;
+  return {
+    gte: new Date(startMs),
+    lt: new Date(endExclusiveMs),
+    from: pair.from,
+    to: pair.to,
+    days,
+  };
+}
+
+/**
  * Converts a raw HTTP User-Agent string into a clean operator-friendly label.
  */
 export function parseReadableDevice(userAgent: string): ReadableDeviceInfo {
