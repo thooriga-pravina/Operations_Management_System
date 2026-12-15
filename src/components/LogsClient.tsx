@@ -2,8 +2,16 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Activity, Barcode, EyeOff, QrCode, ShieldCheck } from "lucide-react";
-import { PageHeader, StatusBadge, ui } from "@/components/ui";
+import {
+  Activity,
+  Barcode,
+  EyeOff,
+  QrCode,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { KpiCard, PageHeader, StatusBadge, ui } from "@/components/ui";
 
 export interface ScanLogRow {
   id: string;
@@ -18,19 +26,83 @@ export interface ScanLogRow {
   scannedAt: string;
 }
 
-export function LogsClient({ logs }: { logs: ScanLogRow[] }) {
+export interface ScanLogSummary {
+  totalScans: number;
+  publicScans: number;
+  staffScans: number;
+  uniqueBags: number;
+}
+
+export function LogsClient({
+  logs,
+  summary,
+}: {
+  logs: ScanLogRow[];
+  summary?: ScanLogSummary;
+}) {
   const [roleFilter, setRoleFilter] = useState<"all" | "public" | "staff">(
     "all"
   );
   const [typeFilter, setTypeFilter] = useState<"all" | "qr" | "barcode">("all");
+  const [search, setSearch] = useState("");
+
+  const stats = useMemo(() => {
+    if (summary) return summary;
+    const bagSet = new Set<string>();
+    let publicScans = 0;
+    let staffScans = 0;
+    for (const row of logs) {
+      if (row.barcodeNo) bagSet.add(row.barcodeNo);
+      if (row.viewerRole === "public") publicScans += 1;
+      else if (row.viewerRole === "staff") staffScans += 1;
+    }
+    return {
+      totalScans: logs.length,
+      publicScans,
+      staffScans,
+      uniqueBags: bagSet.size,
+    };
+  }, [logs, summary]);
+
+  const publicIpCountByBag = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const row of logs) {
+      if (row.viewerRole !== "public" || !row.barcodeNo || !row.ipHash) continue;
+      let set = map.get(row.barcodeNo);
+      if (!set) {
+        set = new Set<string>();
+        map.set(row.barcodeNo, set);
+      }
+      set.add(row.ipHash);
+    }
+    return new Map(
+      Array.from(map.entries()).map(([barcodeNo, set]) => [barcodeNo, set.size])
+    );
+  }, [logs]);
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return logs.filter((row) => {
       if (roleFilter !== "all" && row.viewerRole !== roleFilter) return false;
       if (typeFilter !== "all" && row.codeType !== typeFilter) return false;
+      if (
+        q &&
+        ![
+          row.barcodeNo,
+          row.ipHash,
+          row.userName ?? "",
+          row.servedImageLabel ?? "",
+          row.servedMode,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [logs, roleFilter, typeFilter]);
+  }, [logs, roleFilter, typeFilter, search]);
 
   return (
     <div className="space-y-6">
@@ -40,6 +112,17 @@ export function LogsClient({ logs }: { logs: ScanLogRow[] }) {
         description="Real-time audit ledger separating external customer QR scans from internal plant Code 128 and QR traceability lookups."
         actions={
           <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter barcode or hash..."
+                className="w-48 rounded-xl border border-zinc-200 bg-white py-1.5 pr-3 pl-8 text-xs outline-none focus:border-teal-600"
+              />
+            </div>
+
             <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs">
               {(
                 [
@@ -89,6 +172,43 @@ export function LogsClient({ logs }: { logs: ScanLogRow[] }) {
         }
       />
 
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+          label="Total Logged Scans"
+          value={stats.totalScans}
+          sublabel="Combined public & internal traces"
+          tone="zinc"
+          icon={<Activity className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Customer QR Scans"
+          value={stats.publicScans}
+          sublabel="Outsider phone camera views"
+          tone="amber"
+          onClick={() =>
+            setRoleFilter((prev) => (prev === "public" ? "all" : "public"))
+          }
+          icon={<EyeOff className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Staff Factory Traces"
+          value={stats.staffScans}
+          sublabel="Authenticated internal scans"
+          tone="emerald"
+          onClick={() =>
+            setRoleFilter((prev) => (prev === "staff" ? "all" : "staff"))
+          }
+          icon={<ShieldCheck className="h-4 w-4" />}
+        />
+        <KpiCard
+          label="Unique Bags Scanned"
+          value={stats.uniqueBags}
+          sublabel="Distinct tagged bags verified"
+          tone="teal"
+          icon={<QrCode className="h-4 w-4" />}
+        />
+      </div>
+
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-12 text-center">
           <Activity className="mx-auto h-10 w-10 text-zinc-300" />
@@ -120,12 +240,20 @@ export function LogsClient({ logs }: { logs: ScanLogRow[] }) {
                   </td>
                   <td className={`${ui.td} font-mono font-bold text-zinc-950`}>
                     {row.barcodeNo ? (
-                      <Link
-                        href={`/scanner?code=${encodeURIComponent(row.barcodeNo)}`}
-                        className="text-teal-700 hover:underline"
-                      >
-                        {row.barcodeNo}
-                      </Link>
+                      <div className="flex items-center gap-1.5">
+                        <Link
+                          href={`/scanner?code=${encodeURIComponent(row.barcodeNo)}`}
+                          className="text-teal-700 hover:underline"
+                        >
+                          {row.barcodeNo}
+                        </Link>
+                        {(publicIpCountByBag.get(row.barcodeNo) ?? 0) >= 3 && (
+                          <StatusBadge tone="rose">
+                            <ShieldAlert className="mr-1 h-3 w-3" />
+                            Multi-IP
+                          </StatusBadge>
+                        )}
+                      </div>
                     ) : (
                       "-"
                     )}

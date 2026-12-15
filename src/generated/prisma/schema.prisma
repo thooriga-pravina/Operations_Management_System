@@ -41,6 +41,9 @@ model MasterConfig {
   defaultPublicViewMode      String   @default("customer_card") // "customer_card" | "image_only" | "image_and_card" | "redirect"
   defaultPublicImageId       String?
   defaultPublicRedirectUrl   String   @default("")
+  publicBrandTitle           String   @default("EASTERNBULK • QUICKLIME")
+  publicFooterNote           String   @default("EasternBulk Lime Products Private Limited")
+  publicVisibleFields        String   @default("[\"quality\",\"purity\",\"mfgDate\",\"weight\",\"size\",\"silo\",\"lot\",\"barcode\"]")
   updatedAt                  DateTime @updatedAt
 }
 
@@ -104,6 +107,8 @@ model BarcodeToken {
   exceptionRemarks String    @default("")
   generatedAt      DateTime  @default(now())
   usedAt           DateTime?
+
+  @@index([status, ordinal])
 }
 
 model Bag {
@@ -160,11 +165,13 @@ model Bag {
   previousQcDate    String  @default("")
   previousQcRemarks String  @default("")
 
-  publicViewMode    String  @default("inherit") // "inherit" | "customer_card" | "image_only" | "image_and_card" | "redirect"
-  publicImageId     String?
-  publicRedirectUrl String  @default("")
-  stealthMode       Boolean @default(false)
-  isActive          Boolean @default(true)
+  publicViewMode      String  @default("inherit") // "inherit" | "customer_card" | "image_only" | "image_and_card" | "redirect"
+  publicImageId       String?
+  publicRedirectUrl   String  @default("")
+  publicVisibleFields String  @default("")
+  publicNote          String  @default("")
+  stealthMode         Boolean @default(false)
+  isActive            Boolean @default(true)
 
   createdById String
   createdAt   DateTime @default(now())
@@ -179,6 +186,10 @@ model Bag {
   @@index([packedDate])
   @@index([batchId])
   @@index([lot])
+  @@index([qualityApproved, packedDate])
+  @@index([stockSource, createdAt])
+  @@index([publicImageId])
+  @@index([createdById])
 }
 
 model Customer {
@@ -236,6 +247,8 @@ model PoRevision {
   createdAt    DateTime @default(now())
 
   po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+
+  @@index([poId])
 }
 
 model DispatchPlan {
@@ -256,6 +269,7 @@ model DispatchPlan {
   po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
 
   @@index([date])
+  @@index([poId])
 }
 
 model DispatchBatch {
@@ -349,6 +363,9 @@ model CustomerReturn {
   createdAt               DateTime @default(now())
 
   dispatchBatch DispatchBatch @relation(fields: [dispatchBatchId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchBatchId])
+  @@index([status])
 }
 
 model StockTransfer {
@@ -394,4 +411,15 @@ model ScanLog {
 
   @@index([bagId, scannedAt])
   @@index([viewerRole, scannedAt])
+  @@index([scannedAt])
+  @@index([barcodeNo, scannedAt])
+}
+
+model LoginAttempt {
+  rateKey   String   @id
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
 }

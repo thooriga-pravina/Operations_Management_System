@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { X } from "lucide-react";
 
 export const ui = {
@@ -130,6 +131,7 @@ export function KpiCard({
   icon,
   tone = "zinc",
   onClick,
+  href,
 }: {
   label: string;
   value: string | number;
@@ -137,6 +139,7 @@ export function KpiCard({
   icon?: ReactNode;
   tone?: "zinc" | "teal" | "emerald" | "amber" | "rose";
   onClick?: () => void;
+  href?: string;
 }) {
   const accentMap = {
     zinc: "bg-zinc-100 text-zinc-700",
@@ -145,16 +148,15 @@ export function KpiCard({
     amber: "bg-amber-50 text-amber-700",
     rose: "bg-rose-50 text-rose-700",
   };
-  const Comp = onClick ? "button" : "div";
+  const interactive = Boolean(onClick || href);
+  const cardClass = `block w-full rounded-2xl border border-zinc-200/85 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition ${
+    interactive
+      ? "cursor-pointer hover:border-teal-300 hover:shadow-sm"
+      : ""
+  }`;
 
-  return (
-    <Comp
-      type={onClick ? "button" : undefined}
-      onClick={onClick}
-      className={`w-full rounded-2xl border border-zinc-200/85 bg-white p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition ${
-        onClick ? "cursor-pointer hover:border-zinc-300 hover:shadow-sm" : ""
-      }`}
-    >
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-zinc-500">{label}</span>
         {icon && (
@@ -171,8 +173,26 @@ export function KpiCard({
       {sublabel && (
         <div className="mt-1 text-[11px] text-zinc-500">{sublabel}</div>
       )}
-    </Comp>
+    </>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className={cardClass}>
+        {body}
+      </Link>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={cardClass}>
+        {body}
+      </button>
+    );
+  }
+
+  return <div className={cardClass}>{body}</div>;
 }
 
 export function ProgressBar({

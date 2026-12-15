@@ -69,6 +69,7 @@ export function DispatchClient({
   initialTotalQty,
   initialTotalTrucks,
   today,
+  initialPoId = "",
 }: {
   master: MasterSnapshot;
   initialAvailable: AvailableBag[];
@@ -83,6 +84,7 @@ export function DispatchClient({
   initialTotalQty: number;
   initialTotalTrucks: number;
   today: string;
+  initialPoId?: string;
 }) {
   const [available, setAvailable] = useState<AvailableBag[]>(initialAvailable);
   const [openPOs, setOpenPOs] = useState<OpenPO[]>(initialOpenPOs);
@@ -94,10 +96,14 @@ export function DispatchClient({
   const [shareTotalQty, setShareTotalQty] = useState(initialTotalQty);
   const [shareTotalTrucks, setShareTotalTrucks] = useState(initialTotalTrucks);
 
+  const matchedInitialPo = initialPoId
+    ? initialOpenPOs.find((p) => p.id === initialPoId)
+    : undefined;
+
   const [tab, setTab] = useState<"history" | "fifo" | "transporters">(
     "history"
   );
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(Boolean(matchedInitialPo));
 
   const defaultLoadedBy =
     master.packingTeam.find((p) => p.id === master.defaultPackingPersonId)
@@ -111,11 +117,19 @@ export function DispatchClient({
   );
   const [vehicle, setVehicle] = useState("");
   const [invoice, setInvoice] = useState("");
-  const [poId, setPoId] = useState("");
-  const [customer, setCustomer] = useState("");
-  const [destination, setDestination] = useState("");
-  const [size, setSize] = useState(master.sizes[0] ?? "");
-  const [quality, setQuality] = useState(master.qualities[0] ?? "");
+  const [poId, setPoId] = useState(matchedInitialPo?.id ?? "");
+  const [customer, setCustomer] = useState(
+    matchedInitialPo?.customerName ?? ""
+  );
+  const [destination, setDestination] = useState(
+    matchedInitialPo?.destination ?? ""
+  );
+  const [size, setSize] = useState(
+    matchedInitialPo?.size ?? master.sizes[0] ?? ""
+  );
+  const [quality, setQuality] = useState(
+    matchedInitialPo?.quality ?? master.qualities[0] ?? ""
+  );
   const [primaryBags, setPrimaryBags] = useState(3);
   const [alternateSize, setAlternateSize] = useState("");
   const [alternateBags, setAlternateBags] = useState(0);
@@ -128,6 +142,17 @@ export function DispatchClient({
   const [selectionMode, setSelectionMode] = useState<"" | "FIFO" | "MANUAL">(
     ""
   );
+
+  const selectPo = (nextPoId: string) => {
+    setPoId(nextPoId);
+    const po = openPOs.find((p) => p.id === nextPoId);
+    if (po) {
+      setSize(po.size);
+      setQuality(po.quality);
+      setCustomer(po.customerName);
+      setDestination(po.destination);
+    }
+  };
   const [fifoFilterSize, setFifoFilterSize] = useState("");
   const [fifoFilterQuality, setFifoFilterQuality] = useState("");
 
@@ -639,16 +664,7 @@ export function DispatchClient({
               <label className={ui.label}>Customer PO *</label>
               <select
                 value={poId}
-                onChange={(e) => {
-                  setPoId(e.target.value);
-                  const po = openPOs.find((p) => p.id === e.target.value);
-                  if (po) {
-                    setSize(po.size);
-                    setQuality(po.quality);
-                    setCustomer(po.customerName);
-                    setDestination(po.destination);
-                  }
-                }}
+                onChange={(e) => selectPo(e.target.value)}
                 className={ui.select}
               >
                 <option value="">Select open PO</option>

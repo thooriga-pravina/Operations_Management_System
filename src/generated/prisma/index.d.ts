@@ -98,6 +98,11 @@ export type StockTransfer = $Result.DefaultSelection<Prisma.$StockTransferPayloa
  * 
  */
 export type ScanLog = $Result.DefaultSelection<Prisma.$ScanLogPayload>
+/**
+ * Model LoginAttempt
+ * 
+ */
+export type LoginAttempt = $Result.DefaultSelection<Prisma.$LoginAttemptPayload>
 
 /**
  * ##  Prisma Client ʲˢ
@@ -386,6 +391,16 @@ export class PrismaClient<
     * ```
     */
   get scanLog(): Prisma.ScanLogDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.loginAttempt`: Exposes CRUD operations for the **LoginAttempt** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more LoginAttempts
+    * const loginAttempts = await prisma.loginAttempt.findMany()
+    * ```
+    */
+  get loginAttempt(): Prisma.LoginAttemptDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -843,7 +858,8 @@ export namespace Prisma {
     DispatchItem: 'DispatchItem',
     CustomerReturn: 'CustomerReturn',
     StockTransfer: 'StockTransfer',
-    ScanLog: 'ScanLog'
+    ScanLog: 'ScanLog',
+    LoginAttempt: 'LoginAttempt'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -862,7 +878,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "masterConfig" | "teamMember" | "transporter" | "publicImage" | "attachment" | "barcodeToken" | "bag" | "customer" | "purchaseOrder" | "poRevision" | "dispatchPlan" | "dispatchBatch" | "dispatchItem" | "customerReturn" | "stockTransfer" | "scanLog"
+      modelProps: "user" | "masterConfig" | "teamMember" | "transporter" | "publicImage" | "attachment" | "barcodeToken" | "bag" | "customer" | "purchaseOrder" | "poRevision" | "dispatchPlan" | "dispatchBatch" | "dispatchItem" | "customerReturn" | "stockTransfer" | "scanLog" | "loginAttempt"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -2124,6 +2140,80 @@ export namespace Prisma {
           }
         }
       }
+      LoginAttempt: {
+        payload: Prisma.$LoginAttemptPayload<ExtArgs>
+        fields: Prisma.LoginAttemptFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.LoginAttemptFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.LoginAttemptFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          findFirst: {
+            args: Prisma.LoginAttemptFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.LoginAttemptFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          findMany: {
+            args: Prisma.LoginAttemptFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>[]
+          }
+          create: {
+            args: Prisma.LoginAttemptCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          createMany: {
+            args: Prisma.LoginAttemptCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.LoginAttemptCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>[]
+          }
+          delete: {
+            args: Prisma.LoginAttemptDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          update: {
+            args: Prisma.LoginAttemptUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          deleteMany: {
+            args: Prisma.LoginAttemptDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.LoginAttemptUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.LoginAttemptUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>[]
+          }
+          upsert: {
+            args: Prisma.LoginAttemptUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$LoginAttemptPayload>
+          }
+          aggregate: {
+            args: Prisma.LoginAttemptAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateLoginAttempt>
+          }
+          groupBy: {
+            args: Prisma.LoginAttemptGroupByArgs<ExtArgs>
+            result: $Utils.Optional<LoginAttemptGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.LoginAttemptCountArgs<ExtArgs>
+            result: $Utils.Optional<LoginAttemptCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -2237,6 +2327,7 @@ export namespace Prisma {
     customerReturn?: CustomerReturnOmit
     stockTransfer?: StockTransferOmit
     scanLog?: ScanLogOmit
+    loginAttempt?: LoginAttemptOmit
   }
 
   /* Types for Logging */
@@ -3712,6 +3803,9 @@ export namespace Prisma {
     defaultPublicViewMode: string | null
     defaultPublicImageId: string | null
     defaultPublicRedirectUrl: string | null
+    publicBrandTitle: string | null
+    publicFooterNote: string | null
+    publicVisibleFields: string | null
     updatedAt: Date | null
   }
 
@@ -3734,6 +3828,9 @@ export namespace Prisma {
     defaultPublicViewMode: string | null
     defaultPublicImageId: string | null
     defaultPublicRedirectUrl: string | null
+    publicBrandTitle: string | null
+    publicFooterNote: string | null
+    publicVisibleFields: string | null
     updatedAt: Date | null
   }
 
@@ -3756,6 +3853,9 @@ export namespace Prisma {
     defaultPublicViewMode: number
     defaultPublicImageId: number
     defaultPublicRedirectUrl: number
+    publicBrandTitle: number
+    publicFooterNote: number
+    publicVisibleFields: number
     updatedAt: number
     _all: number
   }
@@ -3794,6 +3894,9 @@ export namespace Prisma {
     defaultPublicViewMode?: true
     defaultPublicImageId?: true
     defaultPublicRedirectUrl?: true
+    publicBrandTitle?: true
+    publicFooterNote?: true
+    publicVisibleFields?: true
     updatedAt?: true
   }
 
@@ -3816,6 +3919,9 @@ export namespace Prisma {
     defaultPublicViewMode?: true
     defaultPublicImageId?: true
     defaultPublicRedirectUrl?: true
+    publicBrandTitle?: true
+    publicFooterNote?: true
+    publicVisibleFields?: true
     updatedAt?: true
   }
 
@@ -3838,6 +3944,9 @@ export namespace Prisma {
     defaultPublicViewMode?: true
     defaultPublicImageId?: true
     defaultPublicRedirectUrl?: true
+    publicBrandTitle?: true
+    publicFooterNote?: true
+    publicVisibleFields?: true
     updatedAt?: true
     _all?: true
   }
@@ -3947,6 +4056,9 @@ export namespace Prisma {
     defaultPublicViewMode: string
     defaultPublicImageId: string | null
     defaultPublicRedirectUrl: string
+    publicBrandTitle: string
+    publicFooterNote: string
+    publicVisibleFields: string
     updatedAt: Date
     _count: MasterConfigCountAggregateOutputType | null
     _avg: MasterConfigAvgAggregateOutputType | null
@@ -3988,6 +4100,9 @@ export namespace Prisma {
     defaultPublicViewMode?: boolean
     defaultPublicImageId?: boolean
     defaultPublicRedirectUrl?: boolean
+    publicBrandTitle?: boolean
+    publicFooterNote?: boolean
+    publicVisibleFields?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["masterConfig"]>
 
@@ -4010,6 +4125,9 @@ export namespace Prisma {
     defaultPublicViewMode?: boolean
     defaultPublicImageId?: boolean
     defaultPublicRedirectUrl?: boolean
+    publicBrandTitle?: boolean
+    publicFooterNote?: boolean
+    publicVisibleFields?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["masterConfig"]>
 
@@ -4032,6 +4150,9 @@ export namespace Prisma {
     defaultPublicViewMode?: boolean
     defaultPublicImageId?: boolean
     defaultPublicRedirectUrl?: boolean
+    publicBrandTitle?: boolean
+    publicFooterNote?: boolean
+    publicVisibleFields?: boolean
     updatedAt?: boolean
   }, ExtArgs["result"]["masterConfig"]>
 
@@ -4054,10 +4175,13 @@ export namespace Prisma {
     defaultPublicViewMode?: boolean
     defaultPublicImageId?: boolean
     defaultPublicRedirectUrl?: boolean
+    publicBrandTitle?: boolean
+    publicFooterNote?: boolean
+    publicVisibleFields?: boolean
     updatedAt?: boolean
   }
 
-  export type MasterConfigOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "kilns" | "screens" | "sizes" | "silos" | "shifts" | "qualities" | "locations" | "shelfLife" | "w1" | "w2" | "dead" | "defaultPackingPersonId" | "defaultQualityControllerId" | "openingMigrationClosed" | "defaultPublicViewMode" | "defaultPublicImageId" | "defaultPublicRedirectUrl" | "updatedAt", ExtArgs["result"]["masterConfig"]>
+  export type MasterConfigOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "kilns" | "screens" | "sizes" | "silos" | "shifts" | "qualities" | "locations" | "shelfLife" | "w1" | "w2" | "dead" | "defaultPackingPersonId" | "defaultQualityControllerId" | "openingMigrationClosed" | "defaultPublicViewMode" | "defaultPublicImageId" | "defaultPublicRedirectUrl" | "publicBrandTitle" | "publicFooterNote" | "publicVisibleFields" | "updatedAt", ExtArgs["result"]["masterConfig"]>
 
   export type $MasterConfigPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "MasterConfig"
@@ -4081,6 +4205,9 @@ export namespace Prisma {
       defaultPublicViewMode: string
       defaultPublicImageId: string | null
       defaultPublicRedirectUrl: string
+      publicBrandTitle: string
+      publicFooterNote: string
+      publicVisibleFields: string
       updatedAt: Date
     }, ExtArgs["result"]["masterConfig"]>
     composites: {}
@@ -4523,6 +4650,9 @@ export namespace Prisma {
     readonly defaultPublicViewMode: FieldRef<"MasterConfig", 'String'>
     readonly defaultPublicImageId: FieldRef<"MasterConfig", 'String'>
     readonly defaultPublicRedirectUrl: FieldRef<"MasterConfig", 'String'>
+    readonly publicBrandTitle: FieldRef<"MasterConfig", 'String'>
+    readonly publicFooterNote: FieldRef<"MasterConfig", 'String'>
+    readonly publicVisibleFields: FieldRef<"MasterConfig", 'String'>
     readonly updatedAt: FieldRef<"MasterConfig", 'DateTime'>
   }
     
@@ -10336,6 +10466,8 @@ export namespace Prisma {
     publicViewMode: string | null
     publicImageId: string | null
     publicRedirectUrl: string | null
+    publicVisibleFields: string | null
+    publicNote: string | null
     stealthMode: boolean | null
     isActive: boolean | null
     createdById: string | null
@@ -10396,6 +10528,8 @@ export namespace Prisma {
     publicViewMode: string | null
     publicImageId: string | null
     publicRedirectUrl: string | null
+    publicVisibleFields: string | null
+    publicNote: string | null
     stealthMode: boolean | null
     isActive: boolean | null
     createdById: string | null
@@ -10456,6 +10590,8 @@ export namespace Prisma {
     publicViewMode: number
     publicImageId: number
     publicRedirectUrl: number
+    publicVisibleFields: number
+    publicNote: number
     stealthMode: number
     isActive: number
     createdById: number
@@ -10532,6 +10668,8 @@ export namespace Prisma {
     publicViewMode?: true
     publicImageId?: true
     publicRedirectUrl?: true
+    publicVisibleFields?: true
+    publicNote?: true
     stealthMode?: true
     isActive?: true
     createdById?: true
@@ -10592,6 +10730,8 @@ export namespace Prisma {
     publicViewMode?: true
     publicImageId?: true
     publicRedirectUrl?: true
+    publicVisibleFields?: true
+    publicNote?: true
     stealthMode?: true
     isActive?: true
     createdById?: true
@@ -10652,6 +10792,8 @@ export namespace Prisma {
     publicViewMode?: true
     publicImageId?: true
     publicRedirectUrl?: true
+    publicVisibleFields?: true
+    publicNote?: true
     stealthMode?: true
     isActive?: true
     createdById?: true
@@ -10799,6 +10941,8 @@ export namespace Prisma {
     publicViewMode: string
     publicImageId: string | null
     publicRedirectUrl: string
+    publicVisibleFields: string
+    publicNote: string
     stealthMode: boolean
     isActive: boolean
     createdById: string
@@ -10878,6 +11022,8 @@ export namespace Prisma {
     publicViewMode?: boolean
     publicImageId?: boolean
     publicRedirectUrl?: boolean
+    publicVisibleFields?: boolean
+    publicNote?: boolean
     stealthMode?: boolean
     isActive?: boolean
     createdById?: boolean
@@ -10944,6 +11090,8 @@ export namespace Prisma {
     publicViewMode?: boolean
     publicImageId?: boolean
     publicRedirectUrl?: boolean
+    publicVisibleFields?: boolean
+    publicNote?: boolean
     stealthMode?: boolean
     isActive?: boolean
     createdById?: boolean
@@ -11006,6 +11154,8 @@ export namespace Prisma {
     publicViewMode?: boolean
     publicImageId?: boolean
     publicRedirectUrl?: boolean
+    publicVisibleFields?: boolean
+    publicNote?: boolean
     stealthMode?: boolean
     isActive?: boolean
     createdById?: boolean
@@ -11068,6 +11218,8 @@ export namespace Prisma {
     publicViewMode?: boolean
     publicImageId?: boolean
     publicRedirectUrl?: boolean
+    publicVisibleFields?: boolean
+    publicNote?: boolean
     stealthMode?: boolean
     isActive?: boolean
     createdById?: boolean
@@ -11075,7 +11227,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type BagOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "barcodeNo" | "qrToken" | "stockSource" | "openingGroupId" | "openingGroupSequence" | "openingGroupNo" | "openingStockAsOf" | "originalLegacyLot" | "weightBasis" | "batchId" | "batchNo" | "packedDate" | "manufacturingDate" | "shift" | "kiln" | "screen" | "size" | "silo" | "qty" | "location" | "originalLocation" | "packedBy" | "remarks" | "packingLot" | "lot" | "quality" | "qualityApproved" | "qcPurity" | "qcBy" | "qcDate" | "qcRemarks" | "qcAttachmentId" | "qcHistory" | "reQcRequired" | "reQcReason" | "reQcSourceVehicle" | "reQcSourceInvoice" | "reQcRequestedDate" | "reQcRequestedBy" | "reQcCompletedDate" | "reQcCompletedBy" | "reQcFinalQuality" | "reQcFinalLot" | "previousQuality" | "previousQcPurity" | "previousQcBy" | "previousQcDate" | "previousQcRemarks" | "publicViewMode" | "publicImageId" | "publicRedirectUrl" | "stealthMode" | "isActive" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["bag"]>
+  export type BagOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "barcodeNo" | "qrToken" | "stockSource" | "openingGroupId" | "openingGroupSequence" | "openingGroupNo" | "openingStockAsOf" | "originalLegacyLot" | "weightBasis" | "batchId" | "batchNo" | "packedDate" | "manufacturingDate" | "shift" | "kiln" | "screen" | "size" | "silo" | "qty" | "location" | "originalLocation" | "packedBy" | "remarks" | "packingLot" | "lot" | "quality" | "qualityApproved" | "qcPurity" | "qcBy" | "qcDate" | "qcRemarks" | "qcAttachmentId" | "qcHistory" | "reQcRequired" | "reQcReason" | "reQcSourceVehicle" | "reQcSourceInvoice" | "reQcRequestedDate" | "reQcRequestedBy" | "reQcCompletedDate" | "reQcCompletedBy" | "reQcFinalQuality" | "reQcFinalLot" | "previousQuality" | "previousQcPurity" | "previousQcBy" | "previousQcDate" | "previousQcRemarks" | "publicViewMode" | "publicImageId" | "publicRedirectUrl" | "publicVisibleFields" | "publicNote" | "stealthMode" | "isActive" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["bag"]>
   export type BagInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     publicImage?: boolean | Bag$publicImageArgs<ExtArgs>
     createdBy?: boolean | UserDefaultArgs<ExtArgs>
@@ -11155,6 +11307,8 @@ export namespace Prisma {
       publicViewMode: string
       publicImageId: string | null
       publicRedirectUrl: string
+      publicVisibleFields: string
+      publicNote: string
       stealthMode: boolean
       isActive: boolean
       createdById: string
@@ -11640,6 +11794,8 @@ export namespace Prisma {
     readonly publicViewMode: FieldRef<"Bag", 'String'>
     readonly publicImageId: FieldRef<"Bag", 'String'>
     readonly publicRedirectUrl: FieldRef<"Bag", 'String'>
+    readonly publicVisibleFields: FieldRef<"Bag", 'String'>
+    readonly publicNote: FieldRef<"Bag", 'String'>
     readonly stealthMode: FieldRef<"Bag", 'Boolean'>
     readonly isActive: FieldRef<"Bag", 'Boolean'>
     readonly createdById: FieldRef<"Bag", 'String'>
@@ -23481,6 +23637,1022 @@ export namespace Prisma {
 
 
   /**
+   * Model LoginAttempt
+   */
+
+  export type AggregateLoginAttempt = {
+    _count: LoginAttemptCountAggregateOutputType | null
+    _avg: LoginAttemptAvgAggregateOutputType | null
+    _sum: LoginAttemptSumAggregateOutputType | null
+    _min: LoginAttemptMinAggregateOutputType | null
+    _max: LoginAttemptMaxAggregateOutputType | null
+  }
+
+  export type LoginAttemptAvgAggregateOutputType = {
+    count: number | null
+  }
+
+  export type LoginAttemptSumAggregateOutputType = {
+    count: number | null
+  }
+
+  export type LoginAttemptMinAggregateOutputType = {
+    rateKey: string | null
+    count: number | null
+    resetAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type LoginAttemptMaxAggregateOutputType = {
+    rateKey: string | null
+    count: number | null
+    resetAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type LoginAttemptCountAggregateOutputType = {
+    rateKey: number
+    count: number
+    resetAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type LoginAttemptAvgAggregateInputType = {
+    count?: true
+  }
+
+  export type LoginAttemptSumAggregateInputType = {
+    count?: true
+  }
+
+  export type LoginAttemptMinAggregateInputType = {
+    rateKey?: true
+    count?: true
+    resetAt?: true
+    updatedAt?: true
+  }
+
+  export type LoginAttemptMaxAggregateInputType = {
+    rateKey?: true
+    count?: true
+    resetAt?: true
+    updatedAt?: true
+  }
+
+  export type LoginAttemptCountAggregateInputType = {
+    rateKey?: true
+    count?: true
+    resetAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type LoginAttemptAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which LoginAttempt to aggregate.
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of LoginAttempts to fetch.
+     */
+    orderBy?: LoginAttemptOrderByWithRelationInput | LoginAttemptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: LoginAttemptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` LoginAttempts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` LoginAttempts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned LoginAttempts
+    **/
+    _count?: true | LoginAttemptCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: LoginAttemptAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: LoginAttemptSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: LoginAttemptMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: LoginAttemptMaxAggregateInputType
+  }
+
+  export type GetLoginAttemptAggregateType<T extends LoginAttemptAggregateArgs> = {
+        [P in keyof T & keyof AggregateLoginAttempt]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateLoginAttempt[P]>
+      : GetScalarType<T[P], AggregateLoginAttempt[P]>
+  }
+
+
+
+
+  export type LoginAttemptGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: LoginAttemptWhereInput
+    orderBy?: LoginAttemptOrderByWithAggregationInput | LoginAttemptOrderByWithAggregationInput[]
+    by: LoginAttemptScalarFieldEnum[] | LoginAttemptScalarFieldEnum
+    having?: LoginAttemptScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: LoginAttemptCountAggregateInputType | true
+    _avg?: LoginAttemptAvgAggregateInputType
+    _sum?: LoginAttemptSumAggregateInputType
+    _min?: LoginAttemptMinAggregateInputType
+    _max?: LoginAttemptMaxAggregateInputType
+  }
+
+  export type LoginAttemptGroupByOutputType = {
+    rateKey: string
+    count: number
+    resetAt: Date
+    updatedAt: Date
+    _count: LoginAttemptCountAggregateOutputType | null
+    _avg: LoginAttemptAvgAggregateOutputType | null
+    _sum: LoginAttemptSumAggregateOutputType | null
+    _min: LoginAttemptMinAggregateOutputType | null
+    _max: LoginAttemptMaxAggregateOutputType | null
+  }
+
+  type GetLoginAttemptGroupByPayload<T extends LoginAttemptGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<LoginAttemptGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof LoginAttemptGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], LoginAttemptGroupByOutputType[P]>
+            : GetScalarType<T[P], LoginAttemptGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type LoginAttemptSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    rateKey?: boolean
+    count?: boolean
+    resetAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["loginAttempt"]>
+
+  export type LoginAttemptSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    rateKey?: boolean
+    count?: boolean
+    resetAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["loginAttempt"]>
+
+  export type LoginAttemptSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    rateKey?: boolean
+    count?: boolean
+    resetAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["loginAttempt"]>
+
+  export type LoginAttemptSelectScalar = {
+    rateKey?: boolean
+    count?: boolean
+    resetAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type LoginAttemptOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"rateKey" | "count" | "resetAt" | "updatedAt", ExtArgs["result"]["loginAttempt"]>
+
+  export type $LoginAttemptPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "LoginAttempt"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      rateKey: string
+      count: number
+      resetAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["loginAttempt"]>
+    composites: {}
+  }
+
+  type LoginAttemptGetPayload<S extends boolean | null | undefined | LoginAttemptDefaultArgs> = $Result.GetResult<Prisma.$LoginAttemptPayload, S>
+
+  type LoginAttemptCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<LoginAttemptFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: LoginAttemptCountAggregateInputType | true
+    }
+
+  export interface LoginAttemptDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['LoginAttempt'], meta: { name: 'LoginAttempt' } }
+    /**
+     * Find zero or one LoginAttempt that matches the filter.
+     * @param {LoginAttemptFindUniqueArgs} args - Arguments to find a LoginAttempt
+     * @example
+     * // Get one LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends LoginAttemptFindUniqueArgs>(args: SelectSubset<T, LoginAttemptFindUniqueArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one LoginAttempt that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {LoginAttemptFindUniqueOrThrowArgs} args - Arguments to find a LoginAttempt
+     * @example
+     * // Get one LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends LoginAttemptFindUniqueOrThrowArgs>(args: SelectSubset<T, LoginAttemptFindUniqueOrThrowArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first LoginAttempt that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptFindFirstArgs} args - Arguments to find a LoginAttempt
+     * @example
+     * // Get one LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends LoginAttemptFindFirstArgs>(args?: SelectSubset<T, LoginAttemptFindFirstArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first LoginAttempt that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptFindFirstOrThrowArgs} args - Arguments to find a LoginAttempt
+     * @example
+     * // Get one LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends LoginAttemptFindFirstOrThrowArgs>(args?: SelectSubset<T, LoginAttemptFindFirstOrThrowArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more LoginAttempts that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all LoginAttempts
+     * const loginAttempts = await prisma.loginAttempt.findMany()
+     * 
+     * // Get first 10 LoginAttempts
+     * const loginAttempts = await prisma.loginAttempt.findMany({ take: 10 })
+     * 
+     * // Only select the `rateKey`
+     * const loginAttemptWithRateKeyOnly = await prisma.loginAttempt.findMany({ select: { rateKey: true } })
+     * 
+     */
+    findMany<T extends LoginAttemptFindManyArgs>(args?: SelectSubset<T, LoginAttemptFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a LoginAttempt.
+     * @param {LoginAttemptCreateArgs} args - Arguments to create a LoginAttempt.
+     * @example
+     * // Create one LoginAttempt
+     * const LoginAttempt = await prisma.loginAttempt.create({
+     *   data: {
+     *     // ... data to create a LoginAttempt
+     *   }
+     * })
+     * 
+     */
+    create<T extends LoginAttemptCreateArgs>(args: SelectSubset<T, LoginAttemptCreateArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many LoginAttempts.
+     * @param {LoginAttemptCreateManyArgs} args - Arguments to create many LoginAttempts.
+     * @example
+     * // Create many LoginAttempts
+     * const loginAttempt = await prisma.loginAttempt.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends LoginAttemptCreateManyArgs>(args?: SelectSubset<T, LoginAttemptCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many LoginAttempts and returns the data saved in the database.
+     * @param {LoginAttemptCreateManyAndReturnArgs} args - Arguments to create many LoginAttempts.
+     * @example
+     * // Create many LoginAttempts
+     * const loginAttempt = await prisma.loginAttempt.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many LoginAttempts and only return the `rateKey`
+     * const loginAttemptWithRateKeyOnly = await prisma.loginAttempt.createManyAndReturn({
+     *   select: { rateKey: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends LoginAttemptCreateManyAndReturnArgs>(args?: SelectSubset<T, LoginAttemptCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a LoginAttempt.
+     * @param {LoginAttemptDeleteArgs} args - Arguments to delete one LoginAttempt.
+     * @example
+     * // Delete one LoginAttempt
+     * const LoginAttempt = await prisma.loginAttempt.delete({
+     *   where: {
+     *     // ... filter to delete one LoginAttempt
+     *   }
+     * })
+     * 
+     */
+    delete<T extends LoginAttemptDeleteArgs>(args: SelectSubset<T, LoginAttemptDeleteArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one LoginAttempt.
+     * @param {LoginAttemptUpdateArgs} args - Arguments to update one LoginAttempt.
+     * @example
+     * // Update one LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends LoginAttemptUpdateArgs>(args: SelectSubset<T, LoginAttemptUpdateArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more LoginAttempts.
+     * @param {LoginAttemptDeleteManyArgs} args - Arguments to filter LoginAttempts to delete.
+     * @example
+     * // Delete a few LoginAttempts
+     * const { count } = await prisma.loginAttempt.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends LoginAttemptDeleteManyArgs>(args?: SelectSubset<T, LoginAttemptDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more LoginAttempts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many LoginAttempts
+     * const loginAttempt = await prisma.loginAttempt.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends LoginAttemptUpdateManyArgs>(args: SelectSubset<T, LoginAttemptUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more LoginAttempts and returns the data updated in the database.
+     * @param {LoginAttemptUpdateManyAndReturnArgs} args - Arguments to update many LoginAttempts.
+     * @example
+     * // Update many LoginAttempts
+     * const loginAttempt = await prisma.loginAttempt.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more LoginAttempts and only return the `rateKey`
+     * const loginAttemptWithRateKeyOnly = await prisma.loginAttempt.updateManyAndReturn({
+     *   select: { rateKey: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends LoginAttemptUpdateManyAndReturnArgs>(args: SelectSubset<T, LoginAttemptUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one LoginAttempt.
+     * @param {LoginAttemptUpsertArgs} args - Arguments to update or create a LoginAttempt.
+     * @example
+     * // Update or create a LoginAttempt
+     * const loginAttempt = await prisma.loginAttempt.upsert({
+     *   create: {
+     *     // ... data to create a LoginAttempt
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the LoginAttempt we want to update
+     *   }
+     * })
+     */
+    upsert<T extends LoginAttemptUpsertArgs>(args: SelectSubset<T, LoginAttemptUpsertArgs<ExtArgs>>): Prisma__LoginAttemptClient<$Result.GetResult<Prisma.$LoginAttemptPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of LoginAttempts.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptCountArgs} args - Arguments to filter LoginAttempts to count.
+     * @example
+     * // Count the number of LoginAttempts
+     * const count = await prisma.loginAttempt.count({
+     *   where: {
+     *     // ... the filter for the LoginAttempts we want to count
+     *   }
+     * })
+    **/
+    count<T extends LoginAttemptCountArgs>(
+      args?: Subset<T, LoginAttemptCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], LoginAttemptCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a LoginAttempt.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends LoginAttemptAggregateArgs>(args: Subset<T, LoginAttemptAggregateArgs>): Prisma.PrismaPromise<GetLoginAttemptAggregateType<T>>
+
+    /**
+     * Group by LoginAttempt.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {LoginAttemptGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends LoginAttemptGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: LoginAttemptGroupByArgs['orderBy'] }
+        : { orderBy?: LoginAttemptGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, LoginAttemptGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetLoginAttemptGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the LoginAttempt model
+   */
+  readonly fields: LoginAttemptFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for LoginAttempt.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__LoginAttemptClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the LoginAttempt model
+   */
+  interface LoginAttemptFieldRefs {
+    readonly rateKey: FieldRef<"LoginAttempt", 'String'>
+    readonly count: FieldRef<"LoginAttempt", 'Int'>
+    readonly resetAt: FieldRef<"LoginAttempt", 'DateTime'>
+    readonly updatedAt: FieldRef<"LoginAttempt", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * LoginAttempt findUnique
+   */
+  export type LoginAttemptFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter, which LoginAttempt to fetch.
+     */
+    where: LoginAttemptWhereUniqueInput
+  }
+
+  /**
+   * LoginAttempt findUniqueOrThrow
+   */
+  export type LoginAttemptFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter, which LoginAttempt to fetch.
+     */
+    where: LoginAttemptWhereUniqueInput
+  }
+
+  /**
+   * LoginAttempt findFirst
+   */
+  export type LoginAttemptFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter, which LoginAttempt to fetch.
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of LoginAttempts to fetch.
+     */
+    orderBy?: LoginAttemptOrderByWithRelationInput | LoginAttemptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for LoginAttempts.
+     */
+    cursor?: LoginAttemptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` LoginAttempts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` LoginAttempts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of LoginAttempts.
+     */
+    distinct?: LoginAttemptScalarFieldEnum | LoginAttemptScalarFieldEnum[]
+  }
+
+  /**
+   * LoginAttempt findFirstOrThrow
+   */
+  export type LoginAttemptFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter, which LoginAttempt to fetch.
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of LoginAttempts to fetch.
+     */
+    orderBy?: LoginAttemptOrderByWithRelationInput | LoginAttemptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for LoginAttempts.
+     */
+    cursor?: LoginAttemptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` LoginAttempts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` LoginAttempts.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of LoginAttempts.
+     */
+    distinct?: LoginAttemptScalarFieldEnum | LoginAttemptScalarFieldEnum[]
+  }
+
+  /**
+   * LoginAttempt findMany
+   */
+  export type LoginAttemptFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter, which LoginAttempts to fetch.
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of LoginAttempts to fetch.
+     */
+    orderBy?: LoginAttemptOrderByWithRelationInput | LoginAttemptOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing LoginAttempts.
+     */
+    cursor?: LoginAttemptWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` LoginAttempts from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` LoginAttempts.
+     */
+    skip?: number
+    distinct?: LoginAttemptScalarFieldEnum | LoginAttemptScalarFieldEnum[]
+  }
+
+  /**
+   * LoginAttempt create
+   */
+  export type LoginAttemptCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * The data needed to create a LoginAttempt.
+     */
+    data: XOR<LoginAttemptCreateInput, LoginAttemptUncheckedCreateInput>
+  }
+
+  /**
+   * LoginAttempt createMany
+   */
+  export type LoginAttemptCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many LoginAttempts.
+     */
+    data: LoginAttemptCreateManyInput | LoginAttemptCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * LoginAttempt createManyAndReturn
+   */
+  export type LoginAttemptCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * The data used to create many LoginAttempts.
+     */
+    data: LoginAttemptCreateManyInput | LoginAttemptCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * LoginAttempt update
+   */
+  export type LoginAttemptUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * The data needed to update a LoginAttempt.
+     */
+    data: XOR<LoginAttemptUpdateInput, LoginAttemptUncheckedUpdateInput>
+    /**
+     * Choose, which LoginAttempt to update.
+     */
+    where: LoginAttemptWhereUniqueInput
+  }
+
+  /**
+   * LoginAttempt updateMany
+   */
+  export type LoginAttemptUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update LoginAttempts.
+     */
+    data: XOR<LoginAttemptUpdateManyMutationInput, LoginAttemptUncheckedUpdateManyInput>
+    /**
+     * Filter which LoginAttempts to update
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * Limit how many LoginAttempts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * LoginAttempt updateManyAndReturn
+   */
+  export type LoginAttemptUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * The data used to update LoginAttempts.
+     */
+    data: XOR<LoginAttemptUpdateManyMutationInput, LoginAttemptUncheckedUpdateManyInput>
+    /**
+     * Filter which LoginAttempts to update
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * Limit how many LoginAttempts to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * LoginAttempt upsert
+   */
+  export type LoginAttemptUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * The filter to search for the LoginAttempt to update in case it exists.
+     */
+    where: LoginAttemptWhereUniqueInput
+    /**
+     * In case the LoginAttempt found by the `where` argument doesn't exist, create a new LoginAttempt with this data.
+     */
+    create: XOR<LoginAttemptCreateInput, LoginAttemptUncheckedCreateInput>
+    /**
+     * In case the LoginAttempt was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<LoginAttemptUpdateInput, LoginAttemptUncheckedUpdateInput>
+  }
+
+  /**
+   * LoginAttempt delete
+   */
+  export type LoginAttemptDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+    /**
+     * Filter which LoginAttempt to delete.
+     */
+    where: LoginAttemptWhereUniqueInput
+  }
+
+  /**
+   * LoginAttempt deleteMany
+   */
+  export type LoginAttemptDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which LoginAttempts to delete
+     */
+    where?: LoginAttemptWhereInput
+    /**
+     * Limit how many LoginAttempts to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * LoginAttempt without action
+   */
+  export type LoginAttemptDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the LoginAttempt
+     */
+    select?: LoginAttemptSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the LoginAttempt
+     */
+    omit?: LoginAttemptOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -23525,6 +24697,9 @@ export namespace Prisma {
     defaultPublicViewMode: 'defaultPublicViewMode',
     defaultPublicImageId: 'defaultPublicImageId',
     defaultPublicRedirectUrl: 'defaultPublicRedirectUrl',
+    publicBrandTitle: 'publicBrandTitle',
+    publicFooterNote: 'publicFooterNote',
+    publicVisibleFields: 'publicVisibleFields',
     updatedAt: 'updatedAt'
   };
 
@@ -23656,6 +24831,8 @@ export namespace Prisma {
     publicViewMode: 'publicViewMode',
     publicImageId: 'publicImageId',
     publicRedirectUrl: 'publicRedirectUrl',
+    publicVisibleFields: 'publicVisibleFields',
+    publicNote: 'publicNote',
     stealthMode: 'stealthMode',
     isActive: 'isActive',
     createdById: 'createdById',
@@ -23868,6 +25045,16 @@ export namespace Prisma {
   export type ScanLogScalarFieldEnum = (typeof ScanLogScalarFieldEnum)[keyof typeof ScanLogScalarFieldEnum]
 
 
+  export const LoginAttemptScalarFieldEnum: {
+    rateKey: 'rateKey',
+    count: 'count',
+    resetAt: 'resetAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type LoginAttemptScalarFieldEnum = (typeof LoginAttemptScalarFieldEnum)[keyof typeof LoginAttemptScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -24048,6 +25235,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFilter<"MasterConfig"> | string
     defaultPublicImageId?: StringNullableFilter<"MasterConfig"> | string | null
     defaultPublicRedirectUrl?: StringFilter<"MasterConfig"> | string
+    publicBrandTitle?: StringFilter<"MasterConfig"> | string
+    publicFooterNote?: StringFilter<"MasterConfig"> | string
+    publicVisibleFields?: StringFilter<"MasterConfig"> | string
     updatedAt?: DateTimeFilter<"MasterConfig"> | Date | string
   }
 
@@ -24070,6 +25260,9 @@ export namespace Prisma {
     defaultPublicViewMode?: SortOrder
     defaultPublicImageId?: SortOrderInput | SortOrder
     defaultPublicRedirectUrl?: SortOrder
+    publicBrandTitle?: SortOrder
+    publicFooterNote?: SortOrder
+    publicVisibleFields?: SortOrder
     updatedAt?: SortOrder
   }
 
@@ -24095,6 +25288,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFilter<"MasterConfig"> | string
     defaultPublicImageId?: StringNullableFilter<"MasterConfig"> | string | null
     defaultPublicRedirectUrl?: StringFilter<"MasterConfig"> | string
+    publicBrandTitle?: StringFilter<"MasterConfig"> | string
+    publicFooterNote?: StringFilter<"MasterConfig"> | string
+    publicVisibleFields?: StringFilter<"MasterConfig"> | string
     updatedAt?: DateTimeFilter<"MasterConfig"> | Date | string
   }, "id">
 
@@ -24117,6 +25313,9 @@ export namespace Prisma {
     defaultPublicViewMode?: SortOrder
     defaultPublicImageId?: SortOrderInput | SortOrder
     defaultPublicRedirectUrl?: SortOrder
+    publicBrandTitle?: SortOrder
+    publicFooterNote?: SortOrder
+    publicVisibleFields?: SortOrder
     updatedAt?: SortOrder
     _count?: MasterConfigCountOrderByAggregateInput
     _avg?: MasterConfigAvgOrderByAggregateInput
@@ -24147,6 +25346,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringWithAggregatesFilter<"MasterConfig"> | string
     defaultPublicImageId?: StringNullableWithAggregatesFilter<"MasterConfig"> | string | null
     defaultPublicRedirectUrl?: StringWithAggregatesFilter<"MasterConfig"> | string
+    publicBrandTitle?: StringWithAggregatesFilter<"MasterConfig"> | string
+    publicFooterNote?: StringWithAggregatesFilter<"MasterConfig"> | string
+    publicVisibleFields?: StringWithAggregatesFilter<"MasterConfig"> | string
     updatedAt?: DateTimeWithAggregatesFilter<"MasterConfig"> | Date | string
   }
 
@@ -24562,6 +25764,8 @@ export namespace Prisma {
     publicViewMode?: StringFilter<"Bag"> | string
     publicImageId?: StringNullableFilter<"Bag"> | string | null
     publicRedirectUrl?: StringFilter<"Bag"> | string
+    publicVisibleFields?: StringFilter<"Bag"> | string
+    publicNote?: StringFilter<"Bag"> | string
     stealthMode?: BoolFilter<"Bag"> | boolean
     isActive?: BoolFilter<"Bag"> | boolean
     createdById?: StringFilter<"Bag"> | string
@@ -24627,6 +25831,8 @@ export namespace Prisma {
     publicViewMode?: SortOrder
     publicImageId?: SortOrderInput | SortOrder
     publicRedirectUrl?: SortOrder
+    publicVisibleFields?: SortOrder
+    publicNote?: SortOrder
     stealthMode?: SortOrder
     isActive?: SortOrder
     createdById?: SortOrder
@@ -24695,6 +25901,8 @@ export namespace Prisma {
     publicViewMode?: StringFilter<"Bag"> | string
     publicImageId?: StringNullableFilter<"Bag"> | string | null
     publicRedirectUrl?: StringFilter<"Bag"> | string
+    publicVisibleFields?: StringFilter<"Bag"> | string
+    publicNote?: StringFilter<"Bag"> | string
     stealthMode?: BoolFilter<"Bag"> | boolean
     isActive?: BoolFilter<"Bag"> | boolean
     createdById?: StringFilter<"Bag"> | string
@@ -24760,6 +25968,8 @@ export namespace Prisma {
     publicViewMode?: SortOrder
     publicImageId?: SortOrderInput | SortOrder
     publicRedirectUrl?: SortOrder
+    publicVisibleFields?: SortOrder
+    publicNote?: SortOrder
     stealthMode?: SortOrder
     isActive?: SortOrder
     createdById?: SortOrder
@@ -24828,6 +26038,8 @@ export namespace Prisma {
     publicViewMode?: StringWithAggregatesFilter<"Bag"> | string
     publicImageId?: StringNullableWithAggregatesFilter<"Bag"> | string | null
     publicRedirectUrl?: StringWithAggregatesFilter<"Bag"> | string
+    publicVisibleFields?: StringWithAggregatesFilter<"Bag"> | string
+    publicNote?: StringWithAggregatesFilter<"Bag"> | string
     stealthMode?: BoolWithAggregatesFilter<"Bag"> | boolean
     isActive?: BoolWithAggregatesFilter<"Bag"> | boolean
     createdById?: StringWithAggregatesFilter<"Bag"> | string
@@ -25878,6 +27090,55 @@ export namespace Prisma {
     scannedAt?: DateTimeWithAggregatesFilter<"ScanLog"> | Date | string
   }
 
+  export type LoginAttemptWhereInput = {
+    AND?: LoginAttemptWhereInput | LoginAttemptWhereInput[]
+    OR?: LoginAttemptWhereInput[]
+    NOT?: LoginAttemptWhereInput | LoginAttemptWhereInput[]
+    rateKey?: StringFilter<"LoginAttempt"> | string
+    count?: IntFilter<"LoginAttempt"> | number
+    resetAt?: DateTimeFilter<"LoginAttempt"> | Date | string
+    updatedAt?: DateTimeFilter<"LoginAttempt"> | Date | string
+  }
+
+  export type LoginAttemptOrderByWithRelationInput = {
+    rateKey?: SortOrder
+    count?: SortOrder
+    resetAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type LoginAttemptWhereUniqueInput = Prisma.AtLeast<{
+    rateKey?: string
+    AND?: LoginAttemptWhereInput | LoginAttemptWhereInput[]
+    OR?: LoginAttemptWhereInput[]
+    NOT?: LoginAttemptWhereInput | LoginAttemptWhereInput[]
+    count?: IntFilter<"LoginAttempt"> | number
+    resetAt?: DateTimeFilter<"LoginAttempt"> | Date | string
+    updatedAt?: DateTimeFilter<"LoginAttempt"> | Date | string
+  }, "rateKey">
+
+  export type LoginAttemptOrderByWithAggregationInput = {
+    rateKey?: SortOrder
+    count?: SortOrder
+    resetAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: LoginAttemptCountOrderByAggregateInput
+    _avg?: LoginAttemptAvgOrderByAggregateInput
+    _max?: LoginAttemptMaxOrderByAggregateInput
+    _min?: LoginAttemptMinOrderByAggregateInput
+    _sum?: LoginAttemptSumOrderByAggregateInput
+  }
+
+  export type LoginAttemptScalarWhereWithAggregatesInput = {
+    AND?: LoginAttemptScalarWhereWithAggregatesInput | LoginAttemptScalarWhereWithAggregatesInput[]
+    OR?: LoginAttemptScalarWhereWithAggregatesInput[]
+    NOT?: LoginAttemptScalarWhereWithAggregatesInput | LoginAttemptScalarWhereWithAggregatesInput[]
+    rateKey?: StringWithAggregatesFilter<"LoginAttempt"> | string
+    count?: IntWithAggregatesFilter<"LoginAttempt"> | number
+    resetAt?: DateTimeWithAggregatesFilter<"LoginAttempt"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"LoginAttempt"> | Date | string
+  }
+
   export type UserCreateInput = {
     id?: string
     email: string
@@ -25968,6 +27229,9 @@ export namespace Prisma {
     defaultPublicViewMode?: string
     defaultPublicImageId?: string | null
     defaultPublicRedirectUrl?: string
+    publicBrandTitle?: string
+    publicFooterNote?: string
+    publicVisibleFields?: string
     updatedAt?: Date | string
   }
 
@@ -25990,6 +27254,9 @@ export namespace Prisma {
     defaultPublicViewMode?: string
     defaultPublicImageId?: string | null
     defaultPublicRedirectUrl?: string
+    publicBrandTitle?: string
+    publicFooterNote?: string
+    publicVisibleFields?: string
     updatedAt?: Date | string
   }
 
@@ -26012,6 +27279,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFieldUpdateOperationsInput | string
     defaultPublicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     defaultPublicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicBrandTitle?: StringFieldUpdateOperationsInput | string
+    publicFooterNote?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -26034,6 +27304,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFieldUpdateOperationsInput | string
     defaultPublicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     defaultPublicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicBrandTitle?: StringFieldUpdateOperationsInput | string
+    publicFooterNote?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -26056,6 +27329,9 @@ export namespace Prisma {
     defaultPublicViewMode?: string
     defaultPublicImageId?: string | null
     defaultPublicRedirectUrl?: string
+    publicBrandTitle?: string
+    publicFooterNote?: string
+    publicVisibleFields?: string
     updatedAt?: Date | string
   }
 
@@ -26078,6 +27354,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFieldUpdateOperationsInput | string
     defaultPublicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     defaultPublicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicBrandTitle?: StringFieldUpdateOperationsInput | string
+    publicFooterNote?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -26100,6 +27379,9 @@ export namespace Prisma {
     defaultPublicViewMode?: StringFieldUpdateOperationsInput | string
     defaultPublicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     defaultPublicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicBrandTitle?: StringFieldUpdateOperationsInput | string
+    publicFooterNote?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -26562,6 +27844,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -26626,6 +27910,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -26688,6 +27974,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26752,6 +28040,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -26815,6 +28105,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -26874,6 +28166,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -26933,6 +28227,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -28175,6 +29471,55 @@ export namespace Prisma {
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type LoginAttemptCreateInput = {
+    rateKey: string
+    count?: number
+    resetAt: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type LoginAttemptUncheckedCreateInput = {
+    rateKey: string
+    count?: number
+    resetAt: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type LoginAttemptUpdateInput = {
+    rateKey?: StringFieldUpdateOperationsInput | string
+    count?: IntFieldUpdateOperationsInput | number
+    resetAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type LoginAttemptUncheckedUpdateInput = {
+    rateKey?: StringFieldUpdateOperationsInput | string
+    count?: IntFieldUpdateOperationsInput | number
+    resetAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type LoginAttemptCreateManyInput = {
+    rateKey: string
+    count?: number
+    resetAt: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type LoginAttemptUpdateManyMutationInput = {
+    rateKey?: StringFieldUpdateOperationsInput | string
+    count?: IntFieldUpdateOperationsInput | number
+    resetAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type LoginAttemptUncheckedUpdateManyInput = {
+    rateKey?: StringFieldUpdateOperationsInput | string
+    count?: IntFieldUpdateOperationsInput | number
+    resetAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -28335,6 +29680,9 @@ export namespace Prisma {
     defaultPublicViewMode?: SortOrder
     defaultPublicImageId?: SortOrder
     defaultPublicRedirectUrl?: SortOrder
+    publicBrandTitle?: SortOrder
+    publicFooterNote?: SortOrder
+    publicVisibleFields?: SortOrder
     updatedAt?: SortOrder
   }
 
@@ -28364,6 +29712,9 @@ export namespace Prisma {
     defaultPublicViewMode?: SortOrder
     defaultPublicImageId?: SortOrder
     defaultPublicRedirectUrl?: SortOrder
+    publicBrandTitle?: SortOrder
+    publicFooterNote?: SortOrder
+    publicVisibleFields?: SortOrder
     updatedAt?: SortOrder
   }
 
@@ -28386,6 +29737,9 @@ export namespace Prisma {
     defaultPublicViewMode?: SortOrder
     defaultPublicImageId?: SortOrder
     defaultPublicRedirectUrl?: SortOrder
+    publicBrandTitle?: SortOrder
+    publicFooterNote?: SortOrder
+    publicVisibleFields?: SortOrder
     updatedAt?: SortOrder
   }
 
@@ -28760,6 +30114,8 @@ export namespace Prisma {
     publicViewMode?: SortOrder
     publicImageId?: SortOrder
     publicRedirectUrl?: SortOrder
+    publicVisibleFields?: SortOrder
+    publicNote?: SortOrder
     stealthMode?: SortOrder
     isActive?: SortOrder
     createdById?: SortOrder
@@ -28827,6 +30183,8 @@ export namespace Prisma {
     publicViewMode?: SortOrder
     publicImageId?: SortOrder
     publicRedirectUrl?: SortOrder
+    publicVisibleFields?: SortOrder
+    publicNote?: SortOrder
     stealthMode?: SortOrder
     isActive?: SortOrder
     createdById?: SortOrder
@@ -28887,6 +30245,8 @@ export namespace Prisma {
     publicViewMode?: SortOrder
     publicImageId?: SortOrder
     publicRedirectUrl?: SortOrder
+    publicVisibleFields?: SortOrder
+    publicNote?: SortOrder
     stealthMode?: SortOrder
     isActive?: SortOrder
     createdById?: SortOrder
@@ -29607,6 +30967,35 @@ export namespace Prisma {
     ipHash?: SortOrder
     userAgent?: SortOrder
     scannedAt?: SortOrder
+  }
+
+  export type LoginAttemptCountOrderByAggregateInput = {
+    rateKey?: SortOrder
+    count?: SortOrder
+    resetAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type LoginAttemptAvgOrderByAggregateInput = {
+    count?: SortOrder
+  }
+
+  export type LoginAttemptMaxOrderByAggregateInput = {
+    rateKey?: SortOrder
+    count?: SortOrder
+    resetAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type LoginAttemptMinOrderByAggregateInput = {
+    rateKey?: SortOrder
+    count?: SortOrder
+    resetAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type LoginAttemptSumOrderByAggregateInput = {
+    count?: SortOrder
   }
 
   export type BagCreateNestedManyWithoutCreatedByInput = {
@@ -30602,6 +31991,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -30665,6 +32056,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -30792,6 +32185,8 @@ export namespace Prisma {
     publicViewMode?: StringFilter<"Bag"> | string
     publicImageId?: StringNullableFilter<"Bag"> | string | null
     publicRedirectUrl?: StringFilter<"Bag"> | string
+    publicVisibleFields?: StringFilter<"Bag"> | string
+    publicNote?: StringFilter<"Bag"> | string
     stealthMode?: BoolFilter<"Bag"> | boolean
     isActive?: BoolFilter<"Bag"> | boolean
     createdById?: StringFilter<"Bag"> | string
@@ -30884,6 +32279,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -30946,6 +32343,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -32152,6 +33551,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -32215,6 +33616,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -32369,6 +33772,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -32432,6 +33837,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -32641,6 +34048,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -32704,6 +34113,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -32781,6 +34192,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -32844,6 +34257,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -32905,6 +34320,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -32968,6 +34385,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -33095,6 +34514,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -33158,6 +34579,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -33282,6 +34705,8 @@ export namespace Prisma {
     publicViewMode?: string
     publicImageId?: string | null
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdAt?: Date | string
@@ -33353,6 +34778,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -33416,6 +34843,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -33478,6 +34907,8 @@ export namespace Prisma {
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicImageId?: NullableStringFieldUpdateOperationsInput | string | null
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -33575,6 +35006,8 @@ export namespace Prisma {
     previousQcRemarks?: string
     publicViewMode?: string
     publicRedirectUrl?: string
+    publicVisibleFields?: string
+    publicNote?: string
     stealthMode?: boolean
     isActive?: boolean
     createdById: string
@@ -33647,6 +35080,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -33709,6 +35144,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string
@@ -33771,6 +35208,8 @@ export namespace Prisma {
     previousQcRemarks?: StringFieldUpdateOperationsInput | string
     publicViewMode?: StringFieldUpdateOperationsInput | string
     publicRedirectUrl?: StringFieldUpdateOperationsInput | string
+    publicVisibleFields?: StringFieldUpdateOperationsInput | string
+    publicNote?: StringFieldUpdateOperationsInput | string
     stealthMode?: BoolFieldUpdateOperationsInput | boolean
     isActive?: BoolFieldUpdateOperationsInput | boolean
     createdById?: StringFieldUpdateOperationsInput | string

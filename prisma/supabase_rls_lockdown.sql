@@ -1,0 +1,23 @@
+-- Enable Row Level Security across all application tables in `public`.
+-- Because zero policies are granted to `anon` or `authenticated`, Supabase's
+-- public PostgREST Data API cannot read or mutate operational data, while
+-- Prisma (connecting via the `postgres` owner role) bypasses RLS automatically.
+
+ALTER TABLE "User" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MasterConfig" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "TeamMember" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Transporter" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PublicImage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Attachment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "BarcodeToken" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Bag" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Customer" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PurchaseOrder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PoRevision" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DispatchPlan" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DispatchBatch" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DispatchItem" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CustomerReturn" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "StockTransfer" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ScanLog" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "LoginAttempt" ENABLE ROW LEVEL SECURITY;

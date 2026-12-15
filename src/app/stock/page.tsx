@@ -10,9 +10,15 @@ import {
 } from "@/lib/quicklime-server";
 import { requireServerUser } from "@/lib/server-guard";
 
-async function StockContent() {
+async function StockContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ bucket?: string }>;
+}) {
   await connection();
   const user = await requireServerUser();
+  const resolvedSearch = await searchParams;
+  const initialBucket = resolvedSearch.bucket?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);
 
   const [master, bags, { allocatedByBagId }] = await Promise.all([
@@ -49,6 +55,8 @@ async function StockContent() {
   return (
     <AppShell user={user}>
       <StockClient
+        key={initialBucket || "ALL"}
+        initialBucket={initialBucket}
         bags={available}
         summary={{
           totalAvailable: available.length,
@@ -61,7 +69,11 @@ async function StockContent() {
   );
 }
 
-export default function StockPage() {
+export default function StockPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bucket?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -70,7 +82,7 @@ export default function StockPage() {
         </div>
       }
     >
-      <StockContent />
+      <StockContent searchParams={searchParams} />
     </Suspense>
   );
 }

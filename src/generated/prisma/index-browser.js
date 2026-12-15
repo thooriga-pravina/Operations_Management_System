@@ -149,6 +149,9 @@ exports.Prisma.MasterConfigScalarFieldEnum = {
   defaultPublicViewMode: 'defaultPublicViewMode',
   defaultPublicImageId: 'defaultPublicImageId',
   defaultPublicRedirectUrl: 'defaultPublicRedirectUrl',
+  publicBrandTitle: 'publicBrandTitle',
+  publicFooterNote: 'publicFooterNote',
+  publicVisibleFields: 'publicVisibleFields',
   updatedAt: 'updatedAt'
 };
 
@@ -262,6 +265,8 @@ exports.Prisma.BagScalarFieldEnum = {
   publicViewMode: 'publicViewMode',
   publicImageId: 'publicImageId',
   publicRedirectUrl: 'publicRedirectUrl',
+  publicVisibleFields: 'publicVisibleFields',
+  publicNote: 'publicNote',
   stealthMode: 'stealthMode',
   isActive: 'isActive',
   createdById: 'createdById',
@@ -444,6 +449,13 @@ exports.Prisma.ScanLogScalarFieldEnum = {
   scannedAt: 'scannedAt'
 };
 
+exports.Prisma.LoginAttemptScalarFieldEnum = {
+  rateKey: 'rateKey',
+  count: 'count',
+  resetAt: 'resetAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -477,7 +489,8 @@ exports.Prisma.ModelName = {
   DispatchItem: 'DispatchItem',
   CustomerReturn: 'CustomerReturn',
   StockTransfer: 'StockTransfer',
-  ScanLog: 'ScanLog'
+  ScanLog: 'ScanLog',
+  LoginAttempt: 'LoginAttempt'
 };
 
 /**

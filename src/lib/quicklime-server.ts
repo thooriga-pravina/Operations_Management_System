@@ -191,6 +191,32 @@ export async function computePoSupplyRows() {
     }),
   ]);
 
+  return formatPoSupplyRows(pos, dispatches, returns);
+}
+
+type PoSupplySourceRow = Awaited<
+  ReturnType<
+    typeof prisma.purchaseOrder.findMany<{
+      include: { customer: true; revisions: true };
+    }>
+  >
+>[number];
+
+type DispatchWithItemsRow = Awaited<
+  ReturnType<
+    typeof prisma.dispatchBatch.findMany<{ include: { items: true } }>
+  >
+>[number];
+
+type CustomerReturnRow = Awaited<
+  ReturnType<typeof prisma.customerReturn.findMany>
+>[number];
+
+function formatPoSupplyRows(
+  pos: PoSupplySourceRow[],
+  dispatches: DispatchWithItemsRow[],
+  returns: CustomerReturnRow[]
+) {
   return pos.map((po) => {
     const grossApproved = dispatches
       .filter((d) => d.poId === po.id && isApprovedQc(d.qcStatus))
@@ -251,12 +277,195 @@ export async function computePoSupplyRows() {
   });
 }
 
+type RecentScanLogRecord = {
+  id: string;
+  barcodeNo: string;
+  codeType: string;
+  viewerRole: string;
+  servedMode: string;
+  userId: string | null;
+  servedImageId: string | null;
+  ipHash: string | null;
+  scannedAt: Date;
+};
+
+function buildScanAnalytics(
+  roleCounts: Array<{ viewerRole: string; _count: { _all: number } }>,
+  scans24h: number,
+  recentRawLogs: RecentScanLogRecord[],
+  since24hMs: number,
+  userMap: Map<string, string>,
+  imageMap: Map<string, string>
+) {
+  let publicScans = 0;
+  let staffScans = 0;
+  for (const row of roleCounts) {
+    if (row.viewerRole === "public") publicScans += row._count._all;
+    else if (row.viewerRole === "staff") staffScans += row._count._all;
+  }
+  const totalScans =
+    roleCounts.reduce((sum, row) => sum + row._count._all, 0) ||
+    publicScans + staffScans;
+
+  const uniquePublicIps24hSet = new Set<string>();
+  const byBag = new Map<
+    string,
+    {
+      barcodeNo: string;
+      totalScans: number;
+      publicScans: number;
+      staffScans: number;
+      publicIps: Set<string>;
+      lastScannedAt: string;
+    }
+  >();
+
+  for (const log of recentRawLogs) {
+    if (
+      log.viewerRole === "public" &&
+      log.ipHash &&
+      log.scannedAt.getTime() >= since24hMs
+    ) {
+      uniquePublicIps24hSet.add(log.ipHash);
+    }
+
+    let agg = byBag.get(log.barcodeNo);
+    if (!agg) {
+      agg = {
+        barcodeNo: log.barcodeNo,
+        totalScans: 0,
+        publicScans: 0,
+        staffScans: 0,
+        publicIps: new Set<string>(),
+        lastScannedAt: log.scannedAt.toISOString(),
+      };
+      byBag.set(log.barcodeNo, agg);
+    }
+
+    agg.totalScans += 1;
+    if (log.viewerRole === "public") {
+      agg.publicScans += 1;
+      if (log.ipHash) agg.publicIps.add(log.ipHash);
+    } else {
+      agg.staffScans += 1;
+    }
+  }
+
+  const topBags = Array.from(byBag.values())
+    .map((agg) => {
+      const uniqueIpCount = agg.publicIps.size;
+      let alertReason: string | null = null;
+      if (uniqueIpCount >= 3) {
+        alertReason = `Multi-device QR scan (${uniqueIpCount} IPs)`;
+      } else if (agg.publicScans >= 5) {
+        alertReason = `High public scan burst (${agg.publicScans}x)`;
+      }
+      return {
+        barcodeNo: agg.barcodeNo,
+        totalScans: agg.totalScans,
+        publicScans: agg.publicScans,
+        staffScans: agg.staffScans,
+        uniqueIpCount,
+        lastScannedAt: agg.lastScannedAt,
+        alertReason,
+      };
+    })
+    .sort((a, b) => {
+      const aAlert = a.alertReason ? 1 : 0;
+      const bAlert = b.alertReason ? 1 : 0;
+      if (bAlert !== aAlert) return bAlert - aAlert;
+      if (b.totalScans !== a.totalScans) return b.totalScans - a.totalScans;
+      return b.lastScannedAt.localeCompare(a.lastScannedAt);
+    })
+    .slice(0, 6);
+
+  const recentScans = recentRawLogs.slice(0, 8).map((log) => ({
+    id: log.id,
+    barcodeNo: log.barcodeNo,
+    codeType: log.codeType,
+    viewerRole: log.viewerRole,
+    servedMode: log.servedMode,
+    userName: log.userId ? userMap.get(log.userId) ?? null : null,
+    servedImageLabel: log.servedImageId
+      ? imageMap.get(log.servedImageId) ?? null
+      : null,
+    ipHash: log.ipHash,
+    scannedAt: log.scannedAt.toISOString(),
+  }));
+
+  return {
+    totalScans,
+    publicScans,
+    staffScans,
+    scans24h,
+    uniquePublicIps24h: uniquePublicIps24hSet.size,
+    topBags,
+    recentScans,
+  };
+}
+
 export async function computeDashboardSnapshot(
   mode: "date" | "month",
   selectedDate: string,
   selectedMonth: string
 ) {
-  const master = await getMasterSnapshot();
+  await ensureSeeded();
+
+  const from = mode === "date" ? selectedDate : `${selectedMonth}-01`;
+  const to = mode === "date" ? selectedDate : monthEndDate(selectedMonth);
+
+  const since24hMs = Date.now() - 24 * 60 * 60 * 1000;
+  const since24h = new Date(since24hMs);
+
+  const [
+    master,
+    bags,
+    pos,
+    dispatches,
+    returns,
+    scanRoleCounts,
+    scans24h,
+    recentRawLogs,
+    users,
+  ] = await Promise.all([
+    getMasterSnapshot(),
+    prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
+    prisma.purchaseOrder.findMany({
+      include: {
+        customer: true,
+        revisions: { orderBy: { revisionNo: "asc" } },
+      },
+      orderBy: { poDate: "desc" },
+    }),
+    prisma.dispatchBatch.findMany({
+      include: { items: true },
+    }),
+    prisma.customerReturn.findMany({
+      where: { status: { in: ["DIVERTED", "UNLOADED"] } },
+    }),
+    prisma.scanLog.groupBy({
+      by: ["viewerRole"],
+      _count: { _all: true },
+    }),
+    prisma.scanLog.count({ where: { scannedAt: { gte: since24h } } }),
+    prisma.scanLog.findMany({
+      orderBy: { scannedAt: "desc" },
+      take: 250,
+      select: {
+        id: true,
+        barcodeNo: true,
+        codeType: true,
+        viewerRole: true,
+        servedMode: true,
+        userId: true,
+        servedImageId: true,
+        ipHash: true,
+        scannedAt: true,
+      },
+    }),
+    prisma.user.findMany({ select: { id: true, name: true } }),
+  ]);
+
   const rules: ShelfRules = {
     shelfLife: master.shelfLife,
     w1: master.w1,
@@ -264,14 +473,25 @@ export async function computeDashboardSnapshot(
     dead: master.dead,
   };
 
-  const from = mode === "date" ? selectedDate : `${selectedMonth}-01`;
-  const to = mode === "date" ? selectedDate : monthEndDate(selectedMonth);
+  const poSupplyRows = formatPoSupplyRows(pos, dispatches, returns);
+  const dispatchItems = dispatches.flatMap((batch) =>
+    batch.items.map((item) => ({ ...item, dispatchBatch: batch }))
+  );
+  const pendingDispatchQcCount = dispatches.filter(
+    (d) => d.qcStatus === "Pending"
+  ).length;
+  const pendingLabQcCount = bags.filter((b) => !b.qualityApproved).length;
 
-  const [bags, dispatchItems, poSupplyRows] = await Promise.all([
-    prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
-    prisma.dispatchItem.findMany({ include: { dispatchBatch: true } }),
-    computePoSupplyRows(),
-  ]);
+  const userMap = new Map(users.map((u) => [u.id, u.name]));
+  const imageMap = new Map(master.publicImages.map((img) => [img.id, img.label]));
+  const scanAnalytics = buildScanAnalytics(
+    scanRoleCounts,
+    scans24h,
+    recentRawLogs,
+    since24hMs,
+    userMap,
+    imageMap
+  );
 
   const activeDispatchDateByBag = new Map<string, string>();
   for (const di of dispatchItems) {
@@ -393,6 +613,9 @@ export async function computeDashboardSnapshot(
   return {
     mode,
     from,
+    pendingLabQcCount,
+    pendingDispatchQcCount,
+    scanAnalytics,
     to,
     packedQty,
     packedBagsCount: periodBags.length,

@@ -11,9 +11,15 @@ import {
 } from "@/lib/quicklime-server";
 import { requireServerUser } from "@/lib/server-guard";
 
-async function DispatchContent() {
+async function DispatchContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ poId?: string }>;
+}) {
   await connection();
   const user = await requireServerUser();
+  const resolvedSearch = await searchParams;
+  const initialPoId = resolvedSearch.poId?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);
   const shareMonth = today.slice(0, 7);
 
@@ -73,6 +79,7 @@ async function DispatchContent() {
   return (
     <AppShell user={user}>
       <DispatchClient
+        key={initialPoId || "DEFAULT"}
         master={master}
         initialAvailable={availableBags}
         initialOpenPOs={openPOs}
@@ -99,12 +106,17 @@ async function DispatchContent() {
         )}
         initialTotalTrucks={approvedInMonth.length}
         today={today}
+        initialPoId={initialPoId}
       />
     </AppShell>
   );
 }
 
-export default function DispatchPage() {
+export default function DispatchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ poId?: string }>;
+}) {
   return (
     <Suspense
       fallback={
@@ -113,7 +125,7 @@ export default function DispatchPage() {
         </div>
       }
     >
-      <DispatchContent />
+      <DispatchContent searchParams={searchParams} />
     </Suspense>
   );
 }

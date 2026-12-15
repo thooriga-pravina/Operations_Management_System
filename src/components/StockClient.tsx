@@ -38,17 +38,32 @@ interface StockBag {
 }
 
 const SHELF_FILTERS = [
-  "",
-  "SAFE",
-  "1ST WARNING",
-  "2ND WARNING",
-  "DEAD WARNING",
-  "EXPIRED",
+  { value: "", label: "All Stock" },
+  { value: "SAFE", label: "Safe" },
+  { value: "WARNING", label: "Warning (1st+2nd)" },
+  { value: "1ST WARNING", label: "1st Warning" },
+  { value: "2ND WARNING", label: "2nd Warning" },
+  { value: "DEAD WARNING", label: "Dead Warning" },
+  { value: "EXPIRED", label: "Expired" },
 ] as const;
+
+function normalizeShelfBucket(raw?: string): string {
+  const upper = (raw ?? "").trim().toUpperCase();
+  return SHELF_FILTERS.some((f) => f.value === upper) ? upper : "";
+}
+
+function matchesShelfFilter(shelfText: string, filter: string): boolean {
+  if (!filter) return true;
+  if (filter === "WARNING") {
+    return shelfText === "1ST WARNING" || shelfText === "2ND WARNING";
+  }
+  return shelfText === filter;
+}
 
 export function StockClient({
   bags,
   summary,
+  initialBucket = "",
 }: {
   bags: StockBag[];
   summary: {
@@ -57,17 +72,20 @@ export function StockClient({
     pendingQc: number;
     counts: Record<string, number>;
   };
+  initialBucket?: string;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() =>
+    normalizeShelfBucket(initialBucket)
+  );
   const [scanCode, setScanCode] = useState("");
   const [labelBag, setLabelBag] = useState<LabelBagInfo | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return bags.filter((b) => {
-      if (statusFilter && b.shelf.text !== statusFilter) return false;
+      if (!matchesShelfFilter(b.shelf.text, statusFilter)) return false;
       if (
         q &&
         ![b.barcodeNo, b.lot, b.size, b.location, b.quality]
@@ -130,13 +148,19 @@ export function StockClient({
         <KpiCard
           label="Pending QC / Re-QC"
           value={summary.pendingQc}
+          sublabel={summary.pendingQc > 0 ? "Open Lab QC queue →" : "All batches inspected"}
           tone="amber"
+          href="/quality"
           icon={<FlaskConical className="h-4 w-4" />}
         />
         <KpiCard
           label="Expired Units"
           value={summary.counts.EXPIRED ?? 0}
+          sublabel="Click to toggle EXPIRED filter"
           tone={(summary.counts.EXPIRED ?? 0) > 0 ? "rose" : "emerald"}
+          onClick={() =>
+            setStatusFilter((prev) => (prev === "EXPIRED" ? "" : "EXPIRED"))
+          }
           icon={<AlertTriangle className="h-4 w-4" />}
         />
       </div>
@@ -156,16 +180,16 @@ export function StockClient({
         <div className="mb-4 flex flex-wrap gap-1.5">
           {SHELF_FILTERS.map((sf) => (
             <button
-              key={sf || "ALL"}
+              key={sf.value || "ALL"}
               type="button"
-              onClick={() => setStatusFilter(sf)}
+              onClick={() => setStatusFilter(sf.value)}
               className={`rounded-xl border px-3 py-1 text-[11px] font-semibold transition ${
-                statusFilter === sf
+                statusFilter === sf.value
                   ? "border-zinc-900 bg-zinc-900 text-white"
                   : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:text-zinc-950"
               }`}
             >
-              {sf || "All Stock"}
+              {sf.label}
             </button>
           ))}
         </div>

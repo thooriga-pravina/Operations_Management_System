@@ -9,11 +9,14 @@ import {
   Boxes,
   CheckCircle2,
   Download,
+  EyeOff,
   FlaskConical,
   PackageCheck,
   Printer,
   QrCode,
   ScanLine,
+  ShieldAlert,
+  ShieldCheck,
   Truck,
   X,
 } from "lucide-react";
@@ -28,10 +31,45 @@ import {
   ui,
 } from "@/components/ui";
 
+export interface ScanAnalyticsTopBag {
+  barcodeNo: string;
+  totalScans: number;
+  publicScans: number;
+  staffScans: number;
+  uniqueIpCount: number;
+  lastScannedAt: string;
+  alertReason: string | null;
+}
+
+export interface ScanAnalyticsRecentRow {
+  id: string;
+  barcodeNo: string;
+  codeType: string;
+  viewerRole: string;
+  servedMode: string;
+  userName: string | null;
+  servedImageLabel: string | null;
+  ipHash: string | null;
+  scannedAt: string;
+}
+
+export interface ScanAnalyticsSummary {
+  totalScans: number;
+  publicScans: number;
+  staffScans: number;
+  scans24h: number;
+  uniquePublicIps24h: number;
+  topBags: ScanAnalyticsTopBag[];
+  recentScans: ScanAnalyticsRecentRow[];
+}
+
 export interface DashboardSnapshot {
   mode: "date" | "month";
   from: string;
   to: string;
+  pendingLabQcCount?: number;
+  pendingDispatchQcCount?: number;
+  scanAnalytics?: ScanAnalyticsSummary;
   packedQty: number;
   packedBagsCount: number;
   dispatchedQty: number;
@@ -93,6 +131,238 @@ export interface DashboardSnapshot {
     totalBags: number;
     totalQty: number;
   }>;
+}
+
+function OperationsAlertBar({
+  pendingLabQcCount = 0,
+  pendingDispatchQcCount = 0,
+  alertBagsCount = 0,
+}: {
+  pendingLabQcCount?: number;
+  pendingDispatchQcCount?: number;
+  alertBagsCount?: number;
+}) {
+  if (
+    pendingLabQcCount === 0 &&
+    pendingDispatchQcCount === 0 &&
+    alertBagsCount === 0
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs">
+      <span className="font-semibold text-amber-900">Action Queue:</span>
+      {pendingLabQcCount > 0 && (
+        <Link
+          href="/quality"
+          className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800 transition hover:bg-amber-100"
+        >
+          <FlaskConical className="h-3.5 w-3.5" />
+          Pending Lab QC: {pendingLabQcCount} bag(s)
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      )}
+      {pendingDispatchQcCount > 0 && (
+        <Link
+          href="/dispatch-qc"
+          className="inline-flex items-center gap-1.5 rounded-full border border-teal-300 bg-white px-3 py-1 font-semibold text-teal-800 transition hover:bg-teal-50"
+        >
+          <Truck className="h-3.5 w-3.5" />
+          Pending Gate QC: {pendingDispatchQcCount} truck(s)
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      )}
+      {alertBagsCount > 0 && (
+        <a
+          href="#scan-analytics"
+          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-3 py-1 font-semibold text-rose-700 transition hover:bg-rose-50"
+        >
+          <ShieldAlert className="h-3.5 w-3.5" />
+          QR Anomaly Watch: {alertBagsCount} flagged bag(s)
+          <ArrowRight className="h-3 w-3" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function ScanAnalyticsSection({
+  scanAnalytics,
+}: {
+  scanAnalytics?: ScanAnalyticsSummary;
+}) {
+  const stats: ScanAnalyticsSummary = scanAnalytics ?? {
+    totalScans: 0,
+    publicScans: 0,
+    staffScans: 0,
+    scans24h: 0,
+    uniquePublicIps24h: 0,
+    topBags: [],
+    recentScans: [],
+  };
+  const flaggedCount = stats.topBags.filter((b) => Boolean(b.alertReason)).length;
+
+  return (
+    <div id="scan-analytics">
+      <SurfaceCard
+        title="QR Scan Analytics & Counterfeit Watch"
+        subtitle="Customer public QR verifications vs. internal traceability traces & multi-device anomaly signals"
+        action={
+          <Link href="/logs" className={ui.btnSecondary}>
+            Full Audit Logs
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+            <div className="text-[11px] font-medium text-zinc-500">
+              Total Logged Scans
+            </div>
+            <div className="mt-1 font-mono text-xl font-bold text-zinc-950">
+              {stats.totalScans}
+            </div>
+          </div>
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3">
+            <div className="flex items-center gap-1 text-[11px] font-medium text-amber-800">
+              <EyeOff className="h-3 w-3" />
+              Customer Public QR
+            </div>
+            <div className="mt-1 font-mono text-xl font-bold text-amber-900">
+              {stats.publicScans}
+            </div>
+          </div>
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3">
+            <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-800">
+              <ShieldCheck className="h-3 w-3" />
+              Staff Factory Traces
+            </div>
+            <div className="mt-1 font-mono text-xl font-bold text-emerald-900">
+              {stats.staffScans}
+            </div>
+          </div>
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+            <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500">
+              <span>Scans (24h)</span>
+              {flaggedCount > 0 && (
+                <StatusBadge tone="rose">{flaggedCount} Alert</StatusBadge>
+              )}
+            </div>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="font-mono text-xl font-bold text-zinc-950">
+                {stats.scans24h}
+              </span>
+              <span className="text-[11px] text-zinc-500">
+                {stats.uniquePublicIps24h} unique IPs
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-zinc-900">
+              <span>Top Scanned Bags &amp; Anomaly Status</span>
+              <span className="text-[11px] font-normal text-zinc-400">
+                Flags &ge;3 public IPs or &ge;5 public scans
+              </span>
+            </div>
+            {stats.topBags.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-xs text-zinc-400">
+                No QR or barcode scans recorded yet.
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200/80 bg-white">
+                {stats.topBags.map((bag) => (
+                  <div
+                    key={bag.barcodeNo}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                  >
+                    <div>
+                      <Link
+                        href={`/scanner?code=${encodeURIComponent(bag.barcodeNo)}`}
+                        className="font-mono font-bold text-teal-700 hover:underline"
+                      >
+                        {bag.barcodeNo}
+                      </Link>
+                      <div className="text-[11px] text-zinc-500">
+                        {bag.publicScans} public • {bag.staffScans} staff •{" "}
+                        {bag.uniqueIpCount} client IP(s)
+                      </div>
+                    </div>
+                    {bag.alertReason ? (
+                      <StatusBadge tone="rose">
+                        <ShieldAlert className="mr-1 h-3 w-3" />
+                        {bag.alertReason}
+                      </StatusBadge>
+                    ) : (
+                      <StatusBadge tone="emerald">
+                        {bag.totalScans} scan(s)
+                      </StatusBadge>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between text-xs font-semibold text-zinc-900">
+              <span>Recent Live Scan Feed</span>
+              <Link
+                href="/scanner"
+                className="text-[11px] font-medium text-teal-700 hover:underline"
+              >
+                Open Scanner &rarr;
+              </Link>
+            </div>
+            {stats.recentScans.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-xs text-zinc-400">
+                Scan any customer QR URL or plant barcode to view live telemetry.
+              </div>
+            ) : (
+              <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200/80 bg-white">
+                {stats.recentScans.map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/scanner?code=${encodeURIComponent(row.barcodeNo)}`}
+                          className="font-mono font-bold text-teal-700 hover:underline"
+                        >
+                          {row.barcodeNo || "-"}
+                        </Link>
+                        <StatusBadge
+                          tone={row.viewerRole === "staff" ? "emerald" : "amber"}
+                        >
+                          {row.viewerRole === "staff" ? "Staff" : "Outsider"}
+                        </StatusBadge>
+                      </div>
+                      <div className="truncate text-[11px] text-zinc-500">
+                        {row.viewerRole === "staff"
+                          ? `${row.userName || "Staff"} • Full Trace`
+                          : `${row.servedMode || "public"}${row.servedImageLabel ? ` • ${row.servedImageLabel}` : ""}`}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono text-[10px] text-zinc-400">
+                      {new Date(row.scannedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </SurfaceCard>
+    </div>
+  );
 }
 
 export function DashboardClient({
@@ -348,27 +618,40 @@ export function DashboardClient({
         })}
       </div>
 
+      {/* Pending QC & Counterfeit Alert Strip */}
+      <OperationsAlertBar
+        pendingLabQcCount={data.pendingLabQcCount}
+        pendingDispatchQcCount={data.pendingDispatchQcCount}
+        alertBagsCount={
+          data.scanAnalytics?.topBags.filter((b) => Boolean(b.alertReason))
+            .length ?? 0
+        }
+      />
+
       {/* Top KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Packed Volume (Period)"
           value={`${data.packedQty.toFixed(3)} MT`}
-          sublabel={`${data.packedBagsCount} jumbo bag(s) produced`}
+          sublabel={`${data.packedBagsCount} jumbo bag(s) produced • View Packing`}
           tone="teal"
+          href="/packing"
           icon={<PackageCheck className="h-4 w-4" />}
         />
         <KpiCard
           label="Dispatched Volume (Period)"
           value={`${data.dispatchedQty.toFixed(3)} MT`}
-          sublabel={`${data.dispatchedBagsCount} approved bag(s) shipped`}
+          sublabel={`${data.dispatchedBagsCount} approved bag(s) shipped • View Dispatch`}
           tone="emerald"
+          href="/dispatch"
           icon={<Truck className="h-4 w-4" />}
         />
         <KpiCard
           label="Closing Available Stock"
           value={`${data.availableQty.toFixed(3)} MT`}
-          sublabel={`On-hand yard inventory as on ${fmtDateGB(data.to)}`}
+          sublabel={`On-hand yard inventory as on ${fmtDateGB(data.to)} • Open Stock`}
           tone="zinc"
+          href="/stock"
           icon={<Boxes className="h-4 w-4" />}
         />
         <KpiCard
@@ -377,10 +660,11 @@ export function DashboardClient({
           sublabel={
             sc.expired > 0
               ? `${sc.expired} expired — click to inspect`
-              : "All units tracked in FIFO sequence"
+              : "All units tracked in FIFO sequence • View Stock"
           }
           tone={sc.expired > 0 ? "rose" : "amber"}
           icon={<Activity className="h-4 w-4" />}
+          href={sc.expired > 0 ? undefined : "/stock"}
           onClick={sc.expired > 0 ? () => setExpiredModalOpen(true) : undefined}
         />
       </div>
@@ -431,33 +715,57 @@ export function DashboardClient({
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+          <Link
+            href="/stock?bucket=SAFE"
+            className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               Safe (&gt;15 days)
             </div>
-            <div className="mt-1 font-mono text-xl font-bold text-zinc-950">
-              {sc.safe}
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="font-mono text-xl font-bold text-zinc-950">
+                {sc.safe}
+              </span>
+              <span className="text-[11px] font-medium text-emerald-700">
+                View &rarr;
+              </span>
             </div>
-          </div>
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+          </Link>
+          <Link
+            href="/stock?bucket=WARNING"
+            className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 text-left transition hover:border-amber-300 hover:bg-amber-50/40"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               1st / 2nd Warning
             </div>
-            <div className="mt-1 font-mono text-xl font-bold text-zinc-950">
-              {sc.first + sc.second}
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="font-mono text-xl font-bold text-zinc-950">
+                {sc.first + sc.second}
+              </span>
+              <span className="text-[11px] font-medium text-amber-700">
+                View &rarr;
+              </span>
             </div>
-          </div>
-          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+          </Link>
+          <Link
+            href={`/stock?bucket=${encodeURIComponent("DEAD WARNING")}`}
+            className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 text-left transition hover:border-orange-300 hover:bg-orange-50/40"
+          >
             <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500">
               <span className="h-2 w-2 rounded-full bg-orange-500" />
               Dead Alert (&le;5d)
             </div>
-            <div className="mt-1 font-mono text-xl font-bold text-zinc-950">
-              {sc.dead}
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="font-mono text-xl font-bold text-zinc-950">
+                {sc.dead}
+              </span>
+              <span className="text-[11px] font-medium text-orange-700">
+                View &rarr;
+              </span>
             </div>
-          </div>
+          </Link>
           <button
             type="button"
             onClick={() => setExpiredModalOpen(true)}
@@ -558,6 +866,9 @@ export function DashboardClient({
           </div>
         </SurfaceCard>
       </div>
+
+      {/* QR Scan Analytics & Counterfeit Watch */}
+      <ScanAnalyticsSection scanAnalytics={data.scanAnalytics} />
 
       {/* PO Fulfillment Grid */}
       <SurfaceCard
@@ -670,7 +981,19 @@ export function DashboardClient({
                         </div>
                       </td>
                       <td className={ui.td}>
-                        <StatusBadge tone={tone}>{po.status}</StatusBadge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge tone={tone}>{po.status}</StatusBadge>
+                          {po.status !== "Completed" &&
+                            po.status !== "Cancelled" && (
+                              <Link
+                                href={`/dispatch?poId=${encodeURIComponent(po.id)}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-teal-800 transition hover:bg-teal-100"
+                              >
+                                Load Truck
+                                <ArrowRight className="h-3 w-3" />
+                              </Link>
+                            )}
+                        </div>
                       </td>
                     </tr>
                   );

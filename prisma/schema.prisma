@@ -107,6 +107,8 @@ model BarcodeToken {
   exceptionRemarks String    @default("")
   generatedAt      DateTime  @default(now())
   usedAt           DateTime?
+
+  @@index([status, ordinal])
 }
 
 model Bag {
@@ -184,6 +186,10 @@ model Bag {
   @@index([packedDate])
   @@index([batchId])
   @@index([lot])
+  @@index([qualityApproved, packedDate])
+  @@index([stockSource, createdAt])
+  @@index([publicImageId])
+  @@index([createdById])
 }
 
 model Customer {
@@ -241,6 +247,8 @@ model PoRevision {
   createdAt    DateTime @default(now())
 
   po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+
+  @@index([poId])
 }
 
 model DispatchPlan {
@@ -261,6 +269,7 @@ model DispatchPlan {
   po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
 
   @@index([date])
+  @@index([poId])
 }
 
 model DispatchBatch {
@@ -354,6 +363,9 @@ model CustomerReturn {
   createdAt               DateTime @default(now())
 
   dispatchBatch DispatchBatch @relation(fields: [dispatchBatchId], references: [id], onDelete: Cascade)
+
+  @@index([dispatchBatchId])
+  @@index([status])
 }
 
 model StockTransfer {
@@ -399,4 +411,15 @@ model ScanLog {
 
   @@index([bagId, scannedAt])
   @@index([viewerRole, scannedAt])
+  @@index([scannedAt])
+  @@index([barcodeNo, scannedAt])
+}
+
+model LoginAttempt {
+  rateKey   String   @id
+  count     Int      @default(1)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@index([resetAt])
 }

@@ -10,8 +10,6 @@ const MAX_ATTEMPTS = 10;
 const DUMMY_HASH =
   "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
-const failedAttempts = new Map<string, { count: number; resetAt: number }>();
-
 function getRateKey(request: NextRequest, email: string): string {
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -20,28 +18,46 @@ function getRateKey(request: NextRequest, email: string): string {
   return `${ip}:${email}`;
 }
 
-function isRateLimited(key: string): boolean {
-  const now = Date.now();
-  const entry = failedAttempts.get(key);
-  if (!entry || entry.resetAt <= now) {
-    failedAttempts.delete(key);
+async function isRateLimited(key: string): Promise<boolean> {
+  const now = new Date();
+  const entry = await prisma.loginAttempt.findUnique({
+    where: { rateKey: key },
+  });
+  if (!entry) return false;
+  if (entry.resetAt <= now) {
+    await prisma.loginAttempt.deleteMany({
+      where: { rateKey: key, resetAt: { lte: now } },
+    });
     return false;
   }
   return entry.count >= MAX_ATTEMPTS;
 }
 
-function recordFailure(key: string): void {
-  const now = Date.now();
-  const entry = failedAttempts.get(key);
-  if (!entry || entry.resetAt <= now) {
-    failedAttempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
-  } else {
-    entry.count += 1;
-  }
-  if (failedAttempts.size > 500) {
-    for (const [k, v] of failedAttempts.entries()) {
-      if (v.resetAt <= now) failedAttempts.delete(k);
-    }
+async function recordFailure(key: string): Promise<void> {
+  const now = new Date();
+  const nextResetAt = new Date(now.getTime() + WINDOW_MS);
+
+  await prisma.$executeRaw`
+    INSERT INTO "LoginAttempt" ("rateKey", "count", "resetAt", "updatedAt")
+    VALUES (${key}, 1, ${nextResetAt}, ${now})
+    ON CONFLICT ("rateKey") DO UPDATE
+    SET
+      "count" = CASE
+        WHEN "LoginAttempt"."resetAt" <= ${now} THEN 1
+        ELSE "LoginAttempt"."count" + 1
+      END,
+      "resetAt" = CASE
+        WHEN "LoginAttempt"."resetAt" <= ${now} THEN EXCLUDED."resetAt"
+        ELSE "LoginAttempt"."resetAt"
+      END,
+      "updatedAt" = ${now}
+  `;
+
+  // Opportunistically clean expired windows so stale rows do not accumulate.
+  if (Math.random() < 0.05) {
+    await prisma.loginAttempt.deleteMany({
+      where: { resetAt: { lt: now } },
+    });
   }
 }
 
@@ -64,7 +80,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rateKey = getRateKey(request, email);
-    if (isRateLimited(rateKey)) {
+    if (await isRateLimited(rateKey)) {
       return NextResponse.json(
         {
           error:
@@ -83,14 +99,14 @@ export async function POST(request: NextRequest) {
       : await bcrypt.compare(password, DUMMY_HASH);
 
     if (!user || !passwordMatches) {
-      recordFailure(rateKey);
+      await recordFailure(rateKey);
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
       );
     }
 
-    failedAttempts.delete(rateKey);
+    await prisma.loginAttempt.deleteMany({ where: { rateKey } });
 
     const role = user.role === "admin" ? "admin" : "staff";
     const token = await signSessionToken({
