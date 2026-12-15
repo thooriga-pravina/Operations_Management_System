@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
     const isAlloc = b.dispatchItems.some(
       (di) => !isRejectedQc(di.dispatchBatch.qcStatus)
     );
-    const sh = shelfStatusAsOf(b.packedDate, today, rules, isDisp);
+    const sh = shelfStatusAsOf(b.packedDate, today, rules, isDisp, b.expiryDate);
 
     let g = grouped.get(key);
     if (!g) {

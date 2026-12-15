@@ -128,6 +128,7 @@ model Bag {
   batchNo           String
   packedDate        String
   manufacturingDate String
+  expiryDate        String @default("")
   shift             String
   kiln              String
   screen            String
@@ -185,6 +186,7 @@ model Bag {
   scanLogs       ScanLog[]
 
   @@index([packedDate])
+  @@index([expiryDate])
   @@index([batchId])
   @@index([lot])
   @@index([qualityApproved, packedDate])

@@ -727,9 +727,9 @@ export function DashboardClient({
         />
       </div>
 
-      {/* 45-Day Shelf Life Analytics Bar */}
+      {/* Shelf-Life Distribution Analytics Bar */}
       <SurfaceCard
-        title="45-Day Shelf-Life Distribution"
+        title="Shelf-Life Distribution"
         subtitle="Real-time FIFO risk profile across all unallocated inventory"
         action={
           sc.expired > 0 ? (

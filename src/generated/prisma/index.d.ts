@@ -10441,6 +10441,7 @@ export namespace Prisma {
     batchNo: string | null
     packedDate: string | null
     manufacturingDate: string | null
+    expiryDate: string | null
     shift: string | null
     kiln: string | null
     screen: string | null
@@ -10503,6 +10504,7 @@ export namespace Prisma {
     batchNo: string | null
     packedDate: string | null
     manufacturingDate: string | null
+    expiryDate: string | null
     shift: string | null
     kiln: string | null
     screen: string | null
@@ -10565,6 +10567,7 @@ export namespace Prisma {
     batchNo: number
     packedDate: number
     manufacturingDate: number
+    expiryDate: number
     shift: number
     kiln: number
     screen: number
@@ -10643,6 +10646,7 @@ export namespace Prisma {
     batchNo?: true
     packedDate?: true
     manufacturingDate?: true
+    expiryDate?: true
     shift?: true
     kiln?: true
     screen?: true
@@ -10705,6 +10709,7 @@ export namespace Prisma {
     batchNo?: true
     packedDate?: true
     manufacturingDate?: true
+    expiryDate?: true
     shift?: true
     kiln?: true
     screen?: true
@@ -10767,6 +10772,7 @@ export namespace Prisma {
     batchNo?: true
     packedDate?: true
     manufacturingDate?: true
+    expiryDate?: true
     shift?: true
     kiln?: true
     screen?: true
@@ -10916,6 +10922,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate: string
     shift: string
     kiln: string
     screen: string
@@ -10997,6 +11004,7 @@ export namespace Prisma {
     batchNo?: boolean
     packedDate?: boolean
     manufacturingDate?: boolean
+    expiryDate?: boolean
     shift?: boolean
     kiln?: boolean
     screen?: boolean
@@ -11065,6 +11073,7 @@ export namespace Prisma {
     batchNo?: boolean
     packedDate?: boolean
     manufacturingDate?: boolean
+    expiryDate?: boolean
     shift?: boolean
     kiln?: boolean
     screen?: boolean
@@ -11129,6 +11138,7 @@ export namespace Prisma {
     batchNo?: boolean
     packedDate?: boolean
     manufacturingDate?: boolean
+    expiryDate?: boolean
     shift?: boolean
     kiln?: boolean
     screen?: boolean
@@ -11193,6 +11203,7 @@ export namespace Prisma {
     batchNo?: boolean
     packedDate?: boolean
     manufacturingDate?: boolean
+    expiryDate?: boolean
     shift?: boolean
     kiln?: boolean
     screen?: boolean
@@ -11240,7 +11251,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type BagOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "barcodeNo" | "qrToken" | "stockSource" | "openingGroupId" | "openingGroupSequence" | "openingGroupNo" | "openingStockAsOf" | "originalLegacyLot" | "weightBasis" | "batchId" | "batchNo" | "packedDate" | "manufacturingDate" | "shift" | "kiln" | "screen" | "size" | "silo" | "qty" | "location" | "originalLocation" | "packedBy" | "remarks" | "packingLot" | "lot" | "quality" | "qualityApproved" | "qcPurity" | "qcBy" | "qcDate" | "qcRemarks" | "qcAttachmentId" | "qcHistory" | "reQcRequired" | "reQcReason" | "reQcSourceVehicle" | "reQcSourceInvoice" | "reQcRequestedDate" | "reQcRequestedBy" | "reQcCompletedDate" | "reQcCompletedBy" | "reQcFinalQuality" | "reQcFinalLot" | "previousQuality" | "previousQcPurity" | "previousQcBy" | "previousQcDate" | "previousQcRemarks" | "publicViewMode" | "publicImageId" | "publicRedirectUrl" | "publicVisibleFields" | "publicNote" | "stealthMode" | "isActive" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["bag"]>
+  export type BagOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "barcodeNo" | "qrToken" | "stockSource" | "openingGroupId" | "openingGroupSequence" | "openingGroupNo" | "openingStockAsOf" | "originalLegacyLot" | "weightBasis" | "batchId" | "batchNo" | "packedDate" | "manufacturingDate" | "expiryDate" | "shift" | "kiln" | "screen" | "size" | "silo" | "qty" | "location" | "originalLocation" | "packedBy" | "remarks" | "packingLot" | "lot" | "quality" | "qualityApproved" | "qcPurity" | "qcBy" | "qcDate" | "qcRemarks" | "qcAttachmentId" | "qcHistory" | "reQcRequired" | "reQcReason" | "reQcSourceVehicle" | "reQcSourceInvoice" | "reQcRequestedDate" | "reQcRequestedBy" | "reQcCompletedDate" | "reQcCompletedBy" | "reQcFinalQuality" | "reQcFinalLot" | "previousQuality" | "previousQcPurity" | "previousQcBy" | "previousQcDate" | "previousQcRemarks" | "publicViewMode" | "publicImageId" | "publicRedirectUrl" | "publicVisibleFields" | "publicNote" | "stealthMode" | "isActive" | "createdById" | "createdAt" | "updatedAt", ExtArgs["result"]["bag"]>
   export type BagInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     publicImage?: boolean | Bag$publicImageArgs<ExtArgs>
     createdBy?: boolean | UserDefaultArgs<ExtArgs>
@@ -11282,6 +11293,7 @@ export namespace Prisma {
       batchNo: string
       packedDate: string
       manufacturingDate: string
+      expiryDate: string
       shift: string
       kiln: string
       screen: string
@@ -11769,6 +11781,7 @@ export namespace Prisma {
     readonly batchNo: FieldRef<"Bag", 'String'>
     readonly packedDate: FieldRef<"Bag", 'String'>
     readonly manufacturingDate: FieldRef<"Bag", 'String'>
+    readonly expiryDate: FieldRef<"Bag", 'String'>
     readonly shift: FieldRef<"Bag", 'String'>
     readonly kiln: FieldRef<"Bag", 'String'>
     readonly screen: FieldRef<"Bag", 'String'>
@@ -24846,6 +24859,7 @@ export namespace Prisma {
     batchNo: 'batchNo',
     packedDate: 'packedDate',
     manufacturingDate: 'manufacturingDate',
+    expiryDate: 'expiryDate',
     shift: 'shift',
     kiln: 'kiln',
     screen: 'screen',
@@ -25787,6 +25801,7 @@ export namespace Prisma {
     batchNo?: StringFilter<"Bag"> | string
     packedDate?: StringFilter<"Bag"> | string
     manufacturingDate?: StringFilter<"Bag"> | string
+    expiryDate?: StringFilter<"Bag"> | string
     shift?: StringFilter<"Bag"> | string
     kiln?: StringFilter<"Bag"> | string
     screen?: StringFilter<"Bag"> | string
@@ -25854,6 +25869,7 @@ export namespace Prisma {
     batchNo?: SortOrder
     packedDate?: SortOrder
     manufacturingDate?: SortOrder
+    expiryDate?: SortOrder
     shift?: SortOrder
     kiln?: SortOrder
     screen?: SortOrder
@@ -25924,6 +25940,7 @@ export namespace Prisma {
     batchNo?: StringFilter<"Bag"> | string
     packedDate?: StringFilter<"Bag"> | string
     manufacturingDate?: StringFilter<"Bag"> | string
+    expiryDate?: StringFilter<"Bag"> | string
     shift?: StringFilter<"Bag"> | string
     kiln?: StringFilter<"Bag"> | string
     screen?: StringFilter<"Bag"> | string
@@ -25991,6 +26008,7 @@ export namespace Prisma {
     batchNo?: SortOrder
     packedDate?: SortOrder
     manufacturingDate?: SortOrder
+    expiryDate?: SortOrder
     shift?: SortOrder
     kiln?: SortOrder
     screen?: SortOrder
@@ -26061,6 +26079,7 @@ export namespace Prisma {
     batchNo?: StringWithAggregatesFilter<"Bag"> | string
     packedDate?: StringWithAggregatesFilter<"Bag"> | string
     manufacturingDate?: StringWithAggregatesFilter<"Bag"> | string
+    expiryDate?: StringWithAggregatesFilter<"Bag"> | string
     shift?: StringWithAggregatesFilter<"Bag"> | string
     kiln?: StringWithAggregatesFilter<"Bag"> | string
     screen?: StringWithAggregatesFilter<"Bag"> | string
@@ -27890,6 +27909,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -27955,6 +27975,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -28020,6 +28041,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -28085,6 +28107,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -28150,6 +28173,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -28212,6 +28236,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -28272,6 +28297,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -30183,6 +30209,7 @@ export namespace Prisma {
     batchNo?: SortOrder
     packedDate?: SortOrder
     manufacturingDate?: SortOrder
+    expiryDate?: SortOrder
     shift?: SortOrder
     kiln?: SortOrder
     screen?: SortOrder
@@ -30252,6 +30279,7 @@ export namespace Prisma {
     batchNo?: SortOrder
     packedDate?: SortOrder
     manufacturingDate?: SortOrder
+    expiryDate?: SortOrder
     shift?: SortOrder
     kiln?: SortOrder
     screen?: SortOrder
@@ -30314,6 +30342,7 @@ export namespace Prisma {
     batchNo?: SortOrder
     packedDate?: SortOrder
     manufacturingDate?: SortOrder
+    expiryDate?: SortOrder
     shift?: SortOrder
     kiln?: SortOrder
     screen?: SortOrder
@@ -32070,6 +32099,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -32134,6 +32164,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -32269,6 +32300,7 @@ export namespace Prisma {
     batchNo?: StringFilter<"Bag"> | string
     packedDate?: StringFilter<"Bag"> | string
     manufacturingDate?: StringFilter<"Bag"> | string
+    expiryDate?: StringFilter<"Bag"> | string
     shift?: StringFilter<"Bag"> | string
     kiln?: StringFilter<"Bag"> | string
     screen?: StringFilter<"Bag"> | string
@@ -32367,6 +32399,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -32431,6 +32464,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -33655,6 +33689,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -33719,6 +33754,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -33876,6 +33912,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -33940,6 +33977,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34152,6 +34190,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -34216,6 +34255,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -34296,6 +34336,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34360,6 +34401,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34424,6 +34466,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -34488,6 +34531,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -34620,6 +34664,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34684,6 +34729,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34812,6 +34858,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -34889,6 +34936,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -34953,6 +35001,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -35017,6 +35066,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -35126,6 +35176,7 @@ export namespace Prisma {
     batchNo: string
     packedDate: string
     manufacturingDate: string
+    expiryDate?: string
     shift: string
     kiln: string
     screen: string
@@ -35203,6 +35254,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -35267,6 +35319,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string
@@ -35331,6 +35384,7 @@ export namespace Prisma {
     batchNo?: StringFieldUpdateOperationsInput | string
     packedDate?: StringFieldUpdateOperationsInput | string
     manufacturingDate?: StringFieldUpdateOperationsInput | string
+    expiryDate?: StringFieldUpdateOperationsInput | string
     shift?: StringFieldUpdateOperationsInput | string
     kiln?: StringFieldUpdateOperationsInput | string
     screen?: StringFieldUpdateOperationsInput | string

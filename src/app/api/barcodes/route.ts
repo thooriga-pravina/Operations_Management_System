@@ -19,6 +19,7 @@ import {
   getBagFullTraceability,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
+import { isValidYmd } from "@/lib/scan-request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
@@ -73,6 +74,7 @@ export async function GET(request: NextRequest) {
           stealthMode: true,
           isActive: true,
           packedDate: true,
+          expiryDate: true,
         },
       }),
       getBagAllocationMaps(),
@@ -198,6 +200,7 @@ export async function PATCH(request: NextRequest) {
     location?: string;
     packedDate?: string;
     manufacturingDate?: string;
+    expiryDate?: string;
     packedBy?: string;
     quality?: string;
     qcPurity?: number | string | null;
@@ -341,6 +344,17 @@ export async function PATCH(request: NextRequest) {
     const nextPackedDate = body.packedDate?.trim() || bag.packedDate;
     const nextMfgDate =
       body.manufacturingDate?.trim() || nextPackedDate || bag.manufacturingDate;
+    const rawExpiry =
+      typeof body.expiryDate === "string"
+        ? body.expiryDate.trim()
+        : bag.expiryDate;
+    if (rawExpiry && !isValidYmd(rawExpiry)) {
+      return NextResponse.json(
+        { error: "Expiry Date must be in YYYY-MM-DD format." },
+        { status: 400 }
+      );
+    }
+    const nextExpiryDate = rawExpiry;
     const nextPackedBy = body.packedBy?.trim() || bag.packedBy;
     const nextRemarks =
       typeof body.remarks === "string" ? body.remarks.trim() : bag.remarks;
@@ -423,6 +437,7 @@ export async function PATCH(request: NextRequest) {
               shift: nextShift,
               packedDate: nextPackedDate,
               manufacturingDate: nextMfgDate,
+              expiryDate: nextExpiryDate,
               quality: nextQuality,
               qualityApproved: nextApproved,
               qcPurity: nextApproved ? nextPurity : null,

@@ -35,6 +35,7 @@ async function BarcodesContent() {
           stealthMode: true,
           isActive: true,
           packedDate: true,
+          expiryDate: true,
         },
       }),
       getBagAllocationMaps(),
@@ -51,6 +52,7 @@ async function BarcodesContent() {
   return (
     <AppShell user={user}>
       <BarcodesClient
+        userRole={user.role}
         initialCounts={counts}
         initialUnused={tokens.filter((t) => t.status === "UNUSED").slice(0, 120)}
         initialExceptions={tokens

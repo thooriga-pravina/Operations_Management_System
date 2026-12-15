@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import {
   QC_REJECTED_LABEL,
+  addDaysToYmd,
   fmtDateGB,
   getBagQcDisplay,
   validBagWeight,
@@ -75,6 +76,10 @@ export function PackingClient({
     "";
 
   const [packedDate, setPackedDate] = useState(today);
+  const [expiryDate, setExpiryDate] = useState(() =>
+    addDaysToYmd(today, master.shelfLife)
+  );
+  const [expiryCustom, setExpiryCustom] = useState(false);
   const [shift, setShift] = useState(master.shifts[0] ?? "A");
   const [kiln, setKiln] = useState(master.kilns[0] ?? "Kiln 1");
   const [screen, setScreen] = useState(master.screens[0] ?? "Kiln 1 Screen");
@@ -175,6 +180,7 @@ export function PackingClient({
         body: JSON.stringify({
           common: {
             packedDate,
+            expiryDate,
             shift,
             kiln,
             screen,
@@ -550,7 +556,25 @@ export function PackingClient({
               <input
                 type="date"
                 value={packedDate}
-                onChange={(e) => setPackedDate(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPackedDate(val);
+                  if (!expiryCustom && val) {
+                    setExpiryDate(addDaysToYmd(val, master.shelfLife));
+                  }
+                }}
+                className={ui.input}
+              />
+            </div>
+            <div>
+              <label className={ui.label}>Expiry Date</label>
+              <input
+                type="date"
+                value={expiryDate}
+                onChange={(e) => {
+                  setExpiryCustom(true);
+                  setExpiryDate(e.target.value);
+                }}
                 className={ui.input}
               />
             </div>

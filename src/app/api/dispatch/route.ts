@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     .filter((b) => !allocatedByBagId.has(b.id))
     .map((b) => ({
       ...b,
-      shelf: shelfStatusAsOf(b.packedDate, today, rules, false),
+      shelf: shelfStatusAsOf(b.packedDate, today, rules, false, b.expiryDate),
     }));
 
   const openPOs = poRows.filter(

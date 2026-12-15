@@ -43,6 +43,13 @@ export async function PATCH(request: NextRequest) {
     "dead",
     "defaultPackingPersonId",
     "defaultQualityControllerId",
+    "defaultPublicViewMode",
+    "defaultPublicImageId",
+    "defaultPublicRedirectUrl",
+    "publicBrandTitle",
+    "publicFooterNote",
+    "publicVisibleFields",
+    "applyToAllBags",
   ];
   if (
     adminOnlyKeys.some((k) => body[k] !== undefined) &&
@@ -51,7 +58,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Forbidden: Only Plant Admin can modify plant or aging master configuration.",
+          "Forbidden: Only Plant Admin can modify workspace master or global customer QR settings.",
       },
       { status: 403 }
     );
@@ -59,7 +66,7 @@ export async function PATCH(request: NextRequest) {
   if (!PACKING_WRITE_ROLES.includes(user.role)) {
     return NextResponse.json(
       {
-        error: `Forbidden: ${getRoleLabel(user.role)} accounts cannot update QR defaults or migration flags.`,
+        error: `Forbidden: ${getRoleLabel(user.role)} accounts cannot update migration state.`,
       },
       { status: 403 }
     );

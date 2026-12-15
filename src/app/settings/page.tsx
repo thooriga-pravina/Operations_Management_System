@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
+import type { SampleBagPreview } from "@/components/PublicQrStudioWidgets";
 import {
   SettingsClient,
   type TeamUserAccount,
@@ -12,7 +13,7 @@ async function SettingsContent() {
   const { user, restrictedView } = await requirePageAccess("/settings");
   if (restrictedView) return restrictedView;
 
-  const [master, rawUsers] = await Promise.all([
+  const [master, rawUsers, latestBag, bagsCount] = await Promise.all([
     getMasterSnapshot(),
     prisma.user.findMany({
       orderBy: [{ active: "desc" }, { createdAt: "asc" }],
@@ -26,6 +27,20 @@ async function SettingsContent() {
         _count: { select: { bags: true, scanLogs: true } },
       },
     }),
+    prisma.bag.findFirst({
+      orderBy: { createdAt: "desc" },
+      select: {
+        barcodeNo: true,
+        size: true,
+        qty: true,
+        quality: true,
+        qualityApproved: true,
+        qcPurity: true,
+        lot: true,
+        packedDate: true,
+      },
+    }),
+    prisma.bag.count(),
   ]);
 
   const initialUsers: TeamUserAccount[] = rawUsers.map((u) => ({
@@ -39,6 +54,19 @@ async function SettingsContent() {
     scansCount: u._count.scanLogs,
   }));
 
+  const sampleBag: SampleBagPreview | undefined = latestBag
+    ? {
+        barcodeNo: latestBag.barcodeNo,
+        size: latestBag.size,
+        qty: latestBag.qty,
+        quality: latestBag.quality,
+        qualityApproved: latestBag.qualityApproved,
+        qcPurity: latestBag.qcPurity,
+        lot: latestBag.lot,
+        packedDate: latestBag.packedDate,
+      }
+    : undefined;
+
   return (
     <AppShell user={user}>
       <SettingsClient
@@ -46,6 +74,8 @@ async function SettingsContent() {
         initialUsers={initialUsers}
         currentUserId={user.id}
         userRole={user.role}
+        sampleBag={sampleBag}
+        totalBagsCount={bagsCount}
       />
     </AppShell>
   );

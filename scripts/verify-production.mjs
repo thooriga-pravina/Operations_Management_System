@@ -60,6 +60,7 @@ async function verifyDatabaseIndexesAndRls() {
   const requiredIndexes = [
     "BarcodeToken_status_ordinal_idx",
     "Bag_qualityApproved_packedDate_idx",
+    "Bag_expiryDate_idx",
     "Bag_stockSource_createdAt_idx",
     "Bag_publicImageId_idx",
     "Bag_createdById_idx",
@@ -659,6 +660,9 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectStatus("packing", "POST", "/api/dispatch", 403, {});
     await expectStatus("packing", "GET", "/api/users", 403);
     await expectStatus("packing", "PATCH", "/api/master", 403, { shelfLife: 50 });
+    await expectStatus("packing", "PATCH", "/api/master", 403, {
+      defaultPublicViewMode: "IMAGE_ONLY",
+    });
     await expectPageMarker("packing", "/quality", "Department Access Restricted");
     await expectPageMarker("packing", "/settings", "Department Access Restricted");
 
@@ -752,6 +756,184 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
   }
 }
 
+function addUtcDaysYmd(ymd, days) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+async function verifyCustomExpiryAndSettingsQrMove(baseUrl, cookie) {
+  const headers = { Cookie: cookie };
+  const testBarcode = "Z9997";
+  const testQrToken = "E2E-EXPIRY-9997";
+
+  const [settingsRes, barcodesRes] = await Promise.all([
+    timedFetch(`${baseUrl}/settings`, { headers }),
+    timedFetch(`${baseUrl}/barcodes`, { headers }),
+  ]);
+  assert(
+    settingsRes.res.status === 200,
+    `/settings returned ${settingsRes.res.status}`
+  );
+  assert(
+    settingsRes.text.includes("Plant Setup") &&
+      settingsRes.text.includes("Public QR Defaults"),
+    "/settings missing Plant Setup or Public QR Defaults tabs"
+  );
+  assert(
+    !settingsRes.text.includes("45-Day Shelf Rules") &&
+      !settingsRes.text.includes("Shelf Life (Days)"),
+    "/settings still contains removed 45-Day Shelf Rules UI"
+  );
+  assert(
+    barcodesRes.res.status === 200,
+    `/barcodes returned ${barcodesRes.res.status}`
+  );
+  assert(
+    !barcodesRes.text.includes("What Customers See When Scanning a QR Code") &&
+      !barcodesRes.text.includes("Global Public QR Default"),
+    "/barcodes still renders global Customer QR builder"
+  );
+
+  // Confirm /api/master accepts Customer QR settings cleanly for admin (idempotent round-trip)
+  const master = await prisma.masterConfig.findUnique({
+    where: { id: "default" },
+  });
+  assert(Boolean(master), "Default MasterConfig row not found");
+  const masterSave = await timedFetch(`${baseUrl}/api/master`, {
+    method: "PATCH",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      defaultPublicViewMode: master.defaultPublicViewMode,
+      defaultPublicImageId: master.defaultPublicImageId,
+      defaultPublicRedirectUrl: master.defaultPublicRedirectUrl,
+      publicBrandTitle: master.publicBrandTitle,
+      publicFooterNote: master.publicFooterNote,
+      publicVisibleFields: master.publicVisibleFields,
+      applyToAllBags: false,
+    }),
+  });
+  assert(
+    masterSave.res.status === 200,
+    `Admin PATCH /api/master QR round-trip failed (${masterSave.res.status}): ${masterSave.text}`
+  );
+
+  await prisma.stockTransfer.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+
+  try {
+    await prisma.barcodeToken.create({
+      data: {
+        ordinal: 9997,
+        barcodeNo: testBarcode,
+        qrToken: testQrToken,
+        status: "UNUSED",
+        label: "E2E Expiry Check",
+      },
+    });
+
+    const today = new Date().toISOString().slice(0, 10);
+    const initialExpiry = addUtcDaysYmd(today, 12);
+    const updatedExpiry = addUtcDaysYmd(today, 60);
+
+    const packRes = await timedFetch(`${baseUrl}/api/packing`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        common: {
+          packedDate: today,
+          expiryDate: initialExpiry,
+          shift: "A",
+          kiln: "Kiln 1",
+          screen: "Kiln 1 Screen",
+          size: "K1 Size 1",
+          silo: "Silo 1",
+          location: "Quicklime Storage Area",
+          packedBy: "Expiry E2E Script",
+          remarks: "Custom expiry E2E test",
+        },
+        rows: [{ barcodeNo: testBarcode, qty: 1.0 }],
+      }),
+    });
+    assert(
+      packRes.res.status === 201,
+      `Pack Z9997 with custom expiryDate failed (${packRes.res.status}): ${packRes.text}`
+    );
+
+    const bag = await prisma.bag.findUnique({ where: { barcodeNo: testBarcode } });
+    assert(
+      bag && bag.expiryDate === initialExpiry,
+      `Bag Z9997 expiryDate mismatch in DB: expected ${initialExpiry}, got ${bag?.expiryDate}`
+    );
+
+    const stockRes1 = await timedFetch(
+      `${baseUrl}/api/stock?q=${encodeURIComponent(testBarcode)}`,
+      { headers }
+    );
+    assert(stockRes1.res.status === 200, `GET /api/stock failed (${stockRes1.res.status})`);
+    const stockJson1 = JSON.parse(stockRes1.text);
+    const row1 = stockJson1.bags?.find((b) => b.barcodeNo === testBarcode);
+    assert(
+      row1 &&
+        row1.expiryDate === initialExpiry &&
+        row1.shelf?.endDate === initialExpiry &&
+        row1.shelf?.days === 12,
+      `GET /api/stock custom expiry mismatch: ${JSON.stringify(row1)}`
+    );
+
+    const badPatch = await timedFetch(`${baseUrl}/api/stock`, {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ bagIds: [bag.id], expiryDate: "invalid-date" }),
+    });
+    assert(
+      badPatch.res.status === 400,
+      `Expected 400 for invalid expiryDate on PATCH /api/stock, got ${badPatch.res.status}`
+    );
+
+    const patchRes = await timedFetch(`${baseUrl}/api/stock`, {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        bagIds: [bag.id],
+        expiryDate: updatedExpiry,
+        location: "Warehouse Storage Area",
+        remarks: "Extended in E2E test",
+      }),
+    });
+    assert(
+      patchRes.res.status === 200,
+      `PATCH /api/stock failed (${patchRes.res.status}): ${patchRes.text}`
+    );
+
+    const stockRes2 = await timedFetch(
+      `${baseUrl}/api/stock?q=${encodeURIComponent(testBarcode)}`,
+      { headers }
+    );
+    const stockJson2 = JSON.parse(stockRes2.text);
+    const row2 = stockJson2.bags?.find((b) => b.barcodeNo === testBarcode);
+    assert(
+      row2 &&
+        row2.expiryDate === updatedExpiry &&
+        row2.shelf?.endDate === updatedExpiry &&
+        row2.shelf?.days === 60 &&
+        row2.shelf?.text === "SAFE" &&
+        row2.location === "Warehouse Storage Area",
+      `Updated stock row mismatch: ${JSON.stringify(row2)}`
+    );
+    console.log(
+      `[OK] Custom Expiry & Settings QR Move verified (${initialExpiry} -> ${updatedExpiry})`
+    );
+  } finally {
+    await prisma.stockTransfer.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+  }
+}
+
 async function main() {
   const baseUrl = parseBaseUrl();
   console.log(`Running LimeTrace verification against: ${baseUrl}`);
@@ -761,8 +943,9 @@ async function main() {
   await verifyDashboardAndDrilldowns(baseUrl, cookie);
   await verifyScanSpecifiedLabQcFlow(baseUrl, cookie);
   await verifyScanLogsDrilldownAndCalendars(baseUrl, cookie);
+  await verifyCustomExpiryAndSettingsQrMove(baseUrl, cookie);
   await verifyDepartmentRolesAndPermissions(baseUrl, cookie);
-  console.log("All database, RLS, security, roles, Scan-to-QC, Scan Logs, and app checks passed.");
+  console.log("All database, RLS, security, roles, Scan-to-QC, Scan Logs, custom expiry, and app checks passed.");
 }
 
 main()

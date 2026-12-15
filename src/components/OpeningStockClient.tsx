@@ -283,7 +283,7 @@ export function OpeningStockClient({
 
       <SurfaceCard
         title="Migrated Stock Groups"
-        subtitle="Historical bags anchored to original production dates for accurate 45-day aging"
+        subtitle="Historical bags anchored to original production dates and custom shelf-life dates"
       >
         <div className="space-y-2.5 md:hidden">
           {groups.length === 0 ? (

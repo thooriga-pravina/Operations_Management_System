@@ -8,6 +8,7 @@ import {
   getBagAllocationMaps,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
+import { ROLE_META } from "@/lib/roles";
 import { requireServerUser } from "@/lib/server-guard";
 
 async function StockContent({
@@ -38,7 +39,7 @@ async function StockContent({
     .filter((b) => !allocatedByBagId.has(b.id))
     .map((b) => ({
       ...b,
-      shelf: shelfStatusAsOf(b.packedDate, today, rules, false),
+      shelf: shelfStatusAsOf(b.packedDate, today, rules, false, b.expiryDate),
     }));
 
   const counts = {
@@ -58,6 +59,9 @@ async function StockContent({
         key={initialBucket || "ALL"}
         initialBucket={initialBucket}
         bags={available}
+        locations={master.locations}
+        today={today}
+        canEditExpiry={!ROLE_META[user.role].readOnly}
         summary={{
           totalAvailable: available.length,
           totalQty: available.reduce((s, b) => s + b.qty, 0),

@@ -1,12 +1,15 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getAuthenticatedUser, requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { QC_REJECTED_LABEL, shelfStatusAsOf } from "@/lib/quicklime";
 import {
   getBagAllocationMaps,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
+import { TRANSFER_WRITE_ROLES } from "@/lib/roles";
+import { isValidYmd } from "@/lib/scan-request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
@@ -39,7 +42,7 @@ export async function GET(request: NextRequest) {
     .filter((b) => !allocatedByBagId.has(b.id))
     .map((b) => ({
       ...b,
-      shelf: shelfStatusAsOf(b.packedDate, today, rules, false),
+      shelf: shelfStatusAsOf(b.packedDate, today, rules, false, b.expiryDate),
     }));
 
   const counts = {
@@ -78,5 +81,111 @@ export async function GET(request: NextRequest) {
       ).length,
       counts,
     },
+  });
+}
+
+export async function PATCH(request: NextRequest) {
+  await ensureSeeded();
+  const allowedRoles = Array.from(new Set([...TRANSFER_WRITE_ROLES, "qc"]));
+  const guard = await requireApiRoles(
+    allowedRoles as typeof TRANSFER_WRITE_ROLES,
+    "update bag expiry date or location"
+  );
+  if ("response" in guard) return guard.response;
+
+  const body = (await request.json()) as {
+    bagIds?: string[];
+    expiryDate?: string;
+    location?: string;
+    remarks?: string;
+  };
+
+  const bagIds = Array.isArray(body.bagIds)
+    ? body.bagIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+    : [];
+  const nextExpiry = body.expiryDate?.trim() ?? "";
+  const nextLocation = body.location?.trim() ?? "";
+  const remarks = body.remarks?.trim() ?? "";
+
+  if (bagIds.length === 0) {
+    return NextResponse.json(
+      { error: "Select at least one bag to update." },
+      { status: 400 }
+    );
+  }
+  if (!isValidYmd(nextExpiry)) {
+    return NextResponse.json(
+      { error: "Enter a valid expiry date (YYYY-MM-DD)." },
+      { status: 400 }
+    );
+  }
+
+  const [{ allocatedByBagId }, targetBags] = await Promise.all([
+    getBagAllocationMaps(),
+    prisma.bag.findMany({ where: { id: { in: bagIds } } }),
+  ]);
+
+  if (targetBags.length !== bagIds.length) {
+    return NextResponse.json(
+      { error: "One or more selected bags do not exist." },
+      { status: 404 }
+    );
+  }
+
+  const locked = targetBags.find((b) => allocatedByBagId.has(b.id));
+  if (locked) {
+    return NextResponse.json(
+      {
+        error: `Bag ${locked.barcodeNo} is assigned to a truck dispatch and cannot change expiry.`,
+      },
+      { status: 400 }
+    );
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const transferId = `MOVE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+  await prisma.$transaction(async (tx) => {
+    for (const b of targetBags) {
+      const shouldMove = Boolean(nextLocation && nextLocation !== b.location);
+      if (shouldMove) {
+        await tx.stockTransfer.create({
+          data: {
+            transferId,
+            date: today,
+            bagId: b.id,
+            barcodeNo: b.barcodeNo,
+            lot: b.lot || b.packingLot,
+            packedDate: b.packedDate,
+            size: b.size,
+            quality: b.quality,
+            qty: b.qty,
+            fromLocation: b.location,
+            toLocation: nextLocation,
+            by: guard.user.name,
+            reason: "Expiry date update / storage move",
+            remarks: remarks || `Expiry set to ${nextExpiry}`,
+          },
+        });
+      }
+      await tx.bag.update({
+        where: { id: b.id },
+        data: {
+          expiryDate: nextExpiry,
+          ...(shouldMove
+            ? {
+                originalLocation: b.originalLocation || b.location,
+                location: nextLocation,
+              }
+            : {}),
+        },
+      });
+    }
+  });
+
+  return NextResponse.json({
+    updatedCount: targetBags.length,
+    expiryDate: nextExpiry,
+    location: nextLocation || null,
   });
 }

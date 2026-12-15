@@ -54,7 +54,7 @@ export default function LoginPage() {
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
               <div>
                 <div className="text-xs font-semibold text-white">
-                  Lab Batch QC &amp; 45-Day Shelf Life
+                  Lab Batch QC &amp; Shelf-Life Expiry
                 </div>
                 <div className="text-xs text-zinc-400">
                   Real-time CaO purity gating and FIFO dispatch warnings.

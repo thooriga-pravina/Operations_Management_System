@@ -228,6 +228,7 @@ exports.Prisma.BagScalarFieldEnum = {
   batchNo: 'batchNo',
   packedDate: 'packedDate',
   manufacturingDate: 'manufacturingDate',
+  expiryDate: 'expiryDate',
   shift: 'shift',
   kiln: 'kiln',
   screen: 'screen',

@@ -1,8 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { ImagePlus, Save, Shield, Trash2 } from "lucide-react";
+import { Save, Shield, Trash2 } from "lucide-react";
+import {
+  DEFAULT_PUBLIC_FIELDS,
+  type PublicFieldKey,
+} from "@/lib/quicklime";
 import type { MasterSnapshot } from "@/lib/quicklime-server";
+import {
+  ImageGalleryPicker,
+  MODE_LABELS,
+  ModeChoiceGrid,
+  PhoneQrPreview,
+  PublicFieldsChecklist,
+  type ImageOption,
+  type SampleBagPreview,
+} from "@/components/PublicQrStudioWidgets";
 import {
   TeamRolesTab,
   type TeamUserAccount,
@@ -22,11 +35,15 @@ export function SettingsClient({
   initialUsers = [],
   currentUserId = "",
   userRole,
+  sampleBag,
+  totalBagsCount = 0,
 }: {
   initialMaster: MasterSnapshot;
   initialUsers?: TeamUserAccount[];
   currentUserId?: string;
   userRole: string;
+  sampleBag?: SampleBagPreview;
+  totalBagsCount?: number;
 }) {
   const [master, setMaster] = useState<MasterSnapshot>(initialMaster);
   const [tab, setTab] = useState<
@@ -40,20 +57,28 @@ export function SettingsClient({
   const [shifts, setShifts] = useState(initialMaster.shifts.join(", "));
   const [qualities, setQualities] = useState(initialMaster.qualities.join(", "));
   const [locations, setLocations] = useState(initialMaster.locations.join(", "));
-  const [shelfLife, setShelfLife] = useState(initialMaster.shelfLife);
-  const [w1, setW1] = useState(initialMaster.w1);
-  const [w2, setW2] = useState(initialMaster.w2);
-  const [dead, setDead] = useState(initialMaster.dead);
 
   const [defaultPublicViewMode, setDefaultPublicViewMode] = useState(
     initialMaster.defaultPublicViewMode
   );
-  const [defaultPublicImageId, setDefaultPublicImageId] = useState(
-    initialMaster.defaultPublicImageId ?? ""
+  const [defaultPublicImageId, setDefaultPublicImageId] = useState<string | null>(
+    initialMaster.defaultPublicImageId ?? null
   );
   const [defaultPublicRedirectUrl, setDefaultPublicRedirectUrl] = useState(
     initialMaster.defaultPublicRedirectUrl
   );
+  const [publicBrandTitle, setPublicBrandTitle] = useState(
+    initialMaster.publicBrandTitle
+  );
+  const [publicFooterNote, setPublicFooterNote] = useState(
+    initialMaster.publicFooterNote
+  );
+  const [publicVisibleFields, setPublicVisibleFields] = useState<
+    PublicFieldKey[]
+  >(initialMaster.publicVisibleFields ?? DEFAULT_PUBLIC_FIELDS);
+  const [applyToAllBags, setApplyToAllBags] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [savingQr, setSavingQr] = useState(false);
 
   const [ptEmpId, setPtEmpId] = useState("");
   const [ptName, setPtName] = useState("");
@@ -77,7 +102,7 @@ export function SettingsClient({
       .map((x) => x.trim())
       .filter(Boolean);
 
-  async function saveGeneralSettings() {
+  async function savePlantSettings() {
     setError(null);
     setNotice(null);
     const res = await fetch("/api/master", {
@@ -91,13 +116,6 @@ export function SettingsClient({
         shifts: splitCsv(shifts),
         qualities: splitCsv(qualities),
         locations: splitCsv(locations),
-        shelfLife: Number(shelfLife),
-        w1: Number(w1),
-        w2: Number(w2),
-        dead: Number(dead),
-        defaultPublicViewMode,
-        defaultPublicImageId: defaultPublicImageId || null,
-        defaultPublicRedirectUrl,
       }),
     });
     const data = (await res.json()) as {
@@ -105,41 +123,112 @@ export function SettingsClient({
       error?: string;
     };
     if (!res.ok || !data.master) {
-      setError(data.error || "Failed to save settings.");
+      setError(data.error || "Failed to save plant parameters.");
       return;
     }
     setMaster(data.master);
-    setNotice("Master configuration and QR defaults saved.");
+    setNotice("Plant master parameters saved.");
+  }
+
+  async function saveQrSettings(applyToAll: boolean) {
+    setError(null);
+    setNotice(null);
+    setSavingQr(true);
+    try {
+      const res = await fetch("/api/master", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          defaultPublicViewMode,
+          defaultPublicImageId: defaultPublicImageId || null,
+          defaultPublicRedirectUrl,
+          publicBrandTitle,
+          publicFooterNote,
+          publicVisibleFields,
+          applyToAllBags: applyToAll,
+        }),
+      });
+      const data = (await res.json()) as {
+        master?: MasterSnapshot;
+        error?: string;
+      };
+      if (!res.ok || !data.master) {
+        setError(data.error || "Failed to save customer QR settings.");
+        return;
+      }
+      setMaster(data.master);
+      setNotice(
+        applyToAll
+          ? `Applied "${MODE_LABELS[defaultPublicViewMode] ?? defaultPublicViewMode}" to ALL ${totalBagsCount} bag(s) and saved as company default.`
+          : `Saved company QR default (${MODE_LABELS[defaultPublicViewMode] ?? defaultPublicViewMode}) for inherited & future bags.`
+      );
+    } finally {
+      setSavingQr(false);
+    }
   }
 
   async function uploadPublicImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("label", file.name.replace(/\.[^.]+$/, ""));
-    const res = await fetch("/api/images", { method: "POST", body: fd });
-    const data = (await res.json()) as {
-      image?: {
-        id: string;
-        label: string;
-        mimeType: string;
-        isBuiltIn: boolean;
+    setNotice(null);
+    setUploadingImage(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("label", file.name.replace(/\.[^.]+$/, ""));
+      const res = await fetch("/api/images", { method: "POST", body: fd });
+      const data = (await res.json()) as {
+        image?: {
+          id: string;
+          label: string;
+          mimeType: string;
+          isBuiltIn: boolean;
+        };
+        error?: string;
       };
-      error?: string;
-    };
-    if (!res.ok || !data.image) {
-      setError(data.error || "Image upload failed.");
+      e.target.value = "";
+      if (!res.ok || !data.image) {
+        setError(data.error || "Image upload failed.");
+        return;
+      }
+      setMaster((prev) => ({
+        ...prev,
+        publicImages: [data.image!, ...prev.publicImages],
+      }));
+      setDefaultPublicImageId(data.image.id);
+      setNotice(`Uploaded "${data.image.label}" to Showcase Library.`);
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  async function deletePublicImage(img: ImageOption) {
+    if (
+      !window.confirm(
+        `Delete uploaded image "${img.label}" permanently from storage? Any bags using it will fall back to the default showcase image.`
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/images/${encodeURIComponent(img.id)}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) {
+      setError(data.error || "Failed to delete image.");
       return;
     }
     setMaster((prev) => ({
       ...prev,
-      publicImages: [data.image!, ...prev.publicImages],
+      publicImages: prev.publicImages.filter((im) => im.id !== img.id),
     }));
-    setDefaultPublicImageId(data.image.id);
-    setNotice(`Uploaded "${data.image.label}" to Public Showcase Library.`);
-    e.target.value = "";
+    if (defaultPublicImageId === img.id) {
+      setDefaultPublicImageId(null);
+    }
+    setNotice(`Deleted "${img.label}".`);
   }
 
   async function postMasterAction(payload: Record<string, unknown>, msg: string) {
@@ -183,12 +272,12 @@ export function SettingsClient({
       <PageHeader
         eyebrow="System"
         title="Masters & Workspace Settings"
-        description="Configure plant kilns, sizes, aging rules, public customer QR defaults, operators, and transporters."
+        description="Configure plant kilns, sizes, customer QR screens, team logins & roles, operators, and transporters."
         actions={
           <div className="no-scrollbar flex w-full overflow-x-auto rounded-xl border border-zinc-200 bg-white p-1 sm:inline-flex sm:w-auto">
             {(
               [
-                ["plant", "Plant & Aging"],
+                ["plant", "Plant Setup"],
                 ["qr", "Public QR Defaults"],
                 ["users", "Logins & Roles"],
                 ["team", "Packing & QC Team"],
@@ -227,12 +316,12 @@ export function SettingsClient({
       {tab === "plant" && (
         <div className="space-y-6">
           <SurfaceCard
-            title="Plant Parameters & 45-Day Shelf Rules"
-            subtitle="Comma-separated values apply live across Packing, QC, POs, and Stock"
+            title="Plant Parameters"
+            subtitle="Comma-separated values apply live across Packing, QC, POs, and Stock (set Expiry Date directly per bag)"
             action={
               <button
                 type="button"
-                onClick={saveGeneralSettings}
+                onClick={savePlantSettings}
                 className={ui.btnTeal}
               >
                 <Save className="h-3.5 w-3.5" />
@@ -262,45 +351,6 @@ export function SettingsClient({
                   />
                 </div>
               ))}
-
-              <div className="grid grid-cols-2 gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-3 sm:col-span-2">
-                <div>
-                  <label className={ui.label}>Shelf Life (Days)</label>
-                  <input
-                    type="number"
-                    value={shelfLife}
-                    onChange={(e) => setShelfLife(Number(e.target.value))}
-                    className={ui.input}
-                  />
-                </div>
-                <div>
-                  <label className={ui.label}>1st Warning (&le; days)</label>
-                  <input
-                    type="number"
-                    value={w1}
-                    onChange={(e) => setW1(Number(e.target.value))}
-                    className={ui.input}
-                  />
-                </div>
-                <div>
-                  <label className={ui.label}>2nd Warning (&le; days)</label>
-                  <input
-                    type="number"
-                    value={w2}
-                    onChange={(e) => setW2(Number(e.target.value))}
-                    className={ui.input}
-                  />
-                </div>
-                <div>
-                  <label className={ui.label}>Dead Alert (&le; days)</label>
-                  <input
-                    type="number"
-                    value={dead}
-                    onChange={(e) => setDead(Number(e.target.value))}
-                    className={ui.input}
-                  />
-                </div>
-              </div>
             </div>
           </SurfaceCard>
 
@@ -336,79 +386,127 @@ export function SettingsClient({
 
       {tab === "qr" && (
         <SurfaceCard
-          title="Public Customer QR Behavior & Image Pool"
-          subtitle="Define the global default view when outsiders scan a bag QR via phone camera"
-          action={
-            <div className="flex flex-wrap gap-2">
-              <label className={`${ui.btnSecondary} cursor-pointer`}>
-                <ImagePlus className="h-3.5 w-3.5 text-teal-700" />
-                <span>Upload Image</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={uploadPublicImage}
-                  className="hidden"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={saveGeneralSettings}
-                className={ui.btnTeal}
-              >
-                <Save className="h-3.5 w-3.5" />
-                Save QR Defaults
-              </button>
-            </div>
-          }
+          title="What Customers See When Scanning a QR Code"
+          subtitle="Step 1: Pick screen style • Step 2: Customize • Watch the live phone preview on the right"
         >
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className={ui.label}>Default Public QR Mode</label>
-              <select
-                value={defaultPublicViewMode}
-                onChange={(e) => setDefaultPublicViewMode(e.target.value)}
-                className={ui.select}
-              >
-                <option value="customer_card">
-                  Customer Product Card (Safe Details)
-                </option>
-                <option value="image_only">Public Image Only (Stealth)</option>
-                <option value="image_and_card">
-                  Showcase Image + Customer Card
-                </option>
-                <option value="redirect">External Website Redirect</option>
-              </select>
+          <div className="grid gap-6 lg:grid-cols-[1.45fr_0.95fr] lg:items-start">
+            <div className="space-y-5">
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  1. Pick What Appears on Phone Screen
+                </div>
+                <ModeChoiceGrid
+                  mode={defaultPublicViewMode}
+                  redirectUrl={defaultPublicRedirectUrl}
+                  onSelectMode={setDefaultPublicViewMode}
+                  onChangeRedirectUrl={setDefaultPublicRedirectUrl}
+                />
+              </div>
+
+              {(defaultPublicViewMode === "image_only" ||
+                defaultPublicViewMode === "image_and_card") && (
+                <div className="border-t border-zinc-100 pt-4">
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    2. Pick or Upload Your Photo
+                  </div>
+                  <ImageGalleryPicker
+                    images={master.publicImages}
+                    selectedId={defaultPublicImageId}
+                    uploading={uploadingImage}
+                    onSelect={(id) => setDefaultPublicImageId(id)}
+                    onUpload={uploadPublicImage}
+                    onDelete={deletePublicImage}
+                  />
+                </div>
+              )}
+
+              {(defaultPublicViewMode === "customer_card" ||
+                defaultPublicViewMode === "image_and_card") && (
+                <div className="space-y-3 border-t border-zinc-100 pt-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    {defaultPublicViewMode === "image_and_card" ? "3." : "2."}{" "}
+                    Your Company Name &amp; Bag Details to Show
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className={ui.label}>Company Header Name</label>
+                      <input
+                        type="text"
+                        value={publicBrandTitle}
+                        onChange={(e) => setPublicBrandTitle(e.target.value)}
+                        placeholder="e.g. EASTERNBULK • QUICKLIME"
+                        className={ui.input}
+                      />
+                    </div>
+                    <div>
+                      <label className={ui.label}>
+                        Bottom Tagline / Helpline
+                      </label>
+                      <input
+                        type="text"
+                        value={publicFooterNote}
+                        onChange={(e) => setPublicFooterNote(e.target.value)}
+                        placeholder="e.g. EasternBulk Lime Products Private Limited"
+                        className={ui.input}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-medium text-zinc-600">
+                      Check only the items customers should see:
+                    </div>
+                    <PublicFieldsChecklist
+                      selected={publicVisibleFields}
+                      onChange={setPublicVisibleFields}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+                  <input
+                    type="checkbox"
+                    checked={applyToAllBags}
+                    onChange={(e) => setApplyToAllBags(e.target.checked)}
+                    className="h-4 w-4 accent-teal-700"
+                  />
+                  Apply this to all {totalBagsCount} existing bags right now
+                </label>
+                <button
+                  type="button"
+                  disabled={savingQr}
+                  onClick={() => void saveQrSettings(applyToAllBags)}
+                  className={`${ui.btnTeal} w-full sm:w-auto`}
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {savingQr
+                    ? "Saving..."
+                    : applyToAllBags
+                      ? `Apply to All ${totalBagsCount} Bags`
+                      : "Save for Future Bags Only"}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-600">
+                <Shield className="h-4 w-4 shrink-0 text-teal-700" />
+                Internal data (kiln, shift, batch, operator, yard location,
+                expiry, PO, truck, and weighbridge) is never rendered on any
+                public `/q/*` mode.
+              </div>
             </div>
-            <div>
-              <label className={ui.label}>Default Showcase Image</label>
-              <select
-                value={defaultPublicImageId}
-                onChange={(e) => setDefaultPublicImageId(e.target.value)}
-                className={ui.select}
-              >
-                {master.publicImages.map((img) => (
-                  <option key={img.id} value={img.id}>
-                    {img.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={ui.label}>External Redirect URL</label>
-              <input
-                type="url"
-                value={defaultPublicRedirectUrl}
-                onChange={(e) => setDefaultPublicRedirectUrl(e.target.value)}
-                placeholder="https://easternbulk.com"
-                className={ui.input}
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs text-zinc-600">
-            <Shield className="h-4 w-4 text-teal-700" />
-            Internal data (kiln, shift, batch, operator, yard location, FIFO,
-            PO, truck, and weighbridge) is never rendered on any public `/q/*`
-            mode.
+
+            <PhoneQrPreview
+              mode={defaultPublicViewMode}
+              image={master.publicImages.find(
+                (im) => im.id === defaultPublicImageId
+              )}
+              brandTitle={publicBrandTitle}
+              footerNote={publicFooterNote}
+              visibleFields={publicVisibleFields}
+              redirectUrl={defaultPublicRedirectUrl}
+              sampleBag={sampleBag}
+            />
           </div>
         </SurfaceCard>
       )}

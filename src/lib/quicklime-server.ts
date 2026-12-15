@@ -553,7 +553,7 @@ export async function computeDashboardSnapshot(
 
   const expiredBags = [];
   for (const b of availableAsOfTo) {
-    const sh = shelfStatusAsOf(b.packedDate, to, rules, false);
+    const sh = shelfStatusAsOf(b.packedDate, to, rules, false, b.expiryDate);
     if (sh.cls === "safe") counts.safe++;
     else if (sh.cls === "first") counts.first++;
     else if (sh.cls === "second") counts.second++;
@@ -685,7 +685,8 @@ export async function getBagFullTraceability(bagId: string) {
       w2: master.w2,
       dead: master.dead,
     },
-    Boolean(approvedDisp)
+    Boolean(approvedDisp),
+    bag.expiryDate
   );
 
   let qcAttachment = null;
@@ -714,6 +715,7 @@ export async function getBagFullTraceability(bagId: string) {
     batchNo: bag.batchNo,
     packedDate: bag.packedDate,
     manufacturingDate: bag.manufacturingDate,
+    expiryDate: bag.expiryDate,
     shift: bag.shift,
     kiln: bag.kiln,
     screen: bag.screen,

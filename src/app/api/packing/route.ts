@@ -11,6 +11,7 @@ import {
   validBagWeight,
 } from "@/lib/quicklime";
 import { getBagAllocationMaps } from "@/lib/quicklime-server";
+import { isValidYmd } from "@/lib/scan-request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
   const body = (await request.json()) as {
     common?: {
       packedDate?: string;
+      expiryDate?: string;
       shift?: string;
       kiln?: string;
       screen?: string;
@@ -78,6 +80,13 @@ export async function POST(request: NextRequest) {
 
   const c = body.common ?? {};
   const packedDate = c.packedDate?.trim() ?? "";
+  const expiryDate = c.expiryDate?.trim() ?? "";
+  if (expiryDate && !isValidYmd(expiryDate)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid expiry date format (expected YYYY-MM-DD)." },
+      { status: 400 }
+    );
+  }
   const shift = c.shift?.trim() ?? "";
   const kiln = c.kiln?.trim() ?? "";
   const screen = c.screen?.trim() ?? "";
@@ -184,6 +193,7 @@ export async function POST(request: NextRequest) {
           batchNo,
           packedDate,
           manufacturingDate: packedDate,
+          expiryDate,
           shift,
           kiln,
           screen,
