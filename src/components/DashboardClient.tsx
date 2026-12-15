@@ -11,16 +11,22 @@ import {
   Download,
   EyeOff,
   FlaskConical,
+  MapPin,
   PackageCheck,
   Printer,
   QrCode,
   ScanLine,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Truck,
   X,
 } from "lucide-react";
 import { fmtDateGB } from "@/lib/quicklime";
+import {
+  formatGeoLocation,
+  parseReadableDevice,
+} from "@/lib/scan-request-meta";
 import { BagLabelModal, type LabelBagInfo } from "@/components/BagLabelModal";
 import {
   KpiCard,
@@ -50,6 +56,10 @@ export interface ScanAnalyticsRecentRow {
   userName: string | null;
   servedImageLabel: string | null;
   ipHash: string | null;
+  userAgent?: string;
+  geoCity?: string;
+  geoRegion?: string;
+  geoCountry?: string;
   scannedAt: string;
 }
 
@@ -289,19 +299,22 @@ function ScanAnalyticsSection({
             ) : (
               <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200/80 bg-white">
                 {stats.topBags.map((bag) => (
-                  <div
+                  <Link
                     key={bag.barcodeNo}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    href={`/logs?bag=${encodeURIComponent(bag.barcodeNo)}`}
+                    className="group flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs transition hover:bg-teal-50/40"
                   >
                     <div>
-                      <Link
-                        href={`/scanner?code=${encodeURIComponent(bag.barcodeNo)}`}
-                        className="font-mono font-bold text-teal-700 hover:underline"
-                      >
-                        {bag.barcodeNo}
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-teal-700 group-hover:underline">
+                          {bag.barcodeNo}
+                        </span>
+                        <span className="text-[11px] font-medium text-teal-700/80 opacity-85 group-hover:opacity-100">
+                          View {bag.totalScans} scan(s) &rarr;
+                        </span>
+                      </div>
                       <div className="text-[11px] text-zinc-500">
-                        {bag.publicScans} public • {bag.staffScans} staff •{" "}
+                        {bag.publicScans} public &bull; {bag.staffScans} staff &bull;{" "}
                         {bag.uniqueIpCount} client IP(s)
                       </div>
                     </div>
@@ -315,7 +328,7 @@ function ScanAnalyticsSection({
                         {bag.totalScans} scan(s)
                       </StatusBadge>
                     )}
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
@@ -337,39 +350,69 @@ function ScanAnalyticsSection({
               </div>
             ) : (
               <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200/80 bg-white">
-                {stats.recentScans.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={`/scanner?code=${encodeURIComponent(row.barcodeNo)}`}
-                          className="font-mono font-bold text-teal-700 hover:underline"
-                        >
-                          {row.barcodeNo || "-"}
-                        </Link>
-                        <StatusBadge
-                          tone={row.viewerRole === "staff" ? "emerald" : "amber"}
-                        >
-                          {row.viewerRole === "staff" ? "Staff" : "Outsider"}
-                        </StatusBadge>
+                {stats.recentScans.map((row) => {
+                  const device = parseReadableDevice(row.userAgent || "");
+                  const geo = formatGeoLocation(
+                    row.geoCity,
+                    row.geoRegion,
+                    row.geoCountry
+                  );
+                  return (
+                    <div
+                      key={row.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={
+                              row.barcodeNo
+                                ? `/logs?bag=${encodeURIComponent(row.barcodeNo)}`
+                                : "/logs"
+                            }
+                            className="font-mono font-bold text-teal-700 hover:underline"
+                          >
+                            {row.barcodeNo || "-"}
+                          </Link>
+                          <StatusBadge
+                            tone={row.viewerRole === "staff" ? "emerald" : "amber"}
+                          >
+                            {row.viewerRole === "staff" ? "Staff" : "Outsider"}
+                          </StatusBadge>
+                        </div>
+                        <div className="truncate text-[11px] text-zinc-500">
+                          {row.viewerRole === "staff"
+                            ? `${row.userName || "Staff"} • Full Trace`
+                            : `${row.servedMode || "public"}${row.servedImageLabel ? ` • ${row.servedImageLabel}` : ""}`}
+                        </div>
+                        {(device.category !== "unknown" || geo.hasGeo) && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-zinc-400">
+                            {device.category !== "unknown" && (
+                              <span className="inline-flex items-center gap-1">
+                                <Smartphone className="h-2.5 w-2.5" />
+                                {device.label}
+                              </span>
+                            )}
+                            {geo.hasGeo && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-2.5 w-2.5" />
+                                {geo.label}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="truncate text-[11px] text-zinc-500">
-                        {row.viewerRole === "staff"
-                          ? `${row.userName || "Staff"} • Full Trace`
-                          : `${row.servedMode || "public"}${row.servedImageLabel ? ` • ${row.servedImageLabel}` : ""}`}
+                      <div className="shrink-0 text-right font-mono text-[10px] text-zinc-400">
+                        {new Intl.DateTimeFormat("en-GB", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                          timeZone: "Asia/Kolkata",
+                        }).format(new Date(row.scannedAt))}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right font-mono text-[10px] text-zinc-400">
-                      {new Date(row.scannedAt).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

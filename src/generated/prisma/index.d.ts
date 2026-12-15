@@ -22448,6 +22448,9 @@ export namespace Prisma {
     servedImageId: string | null
     ipHash: string | null
     userAgent: string | null
+    geoCity: string | null
+    geoRegion: string | null
+    geoCountry: string | null
     scannedAt: Date | null
   }
 
@@ -22462,6 +22465,9 @@ export namespace Prisma {
     servedImageId: string | null
     ipHash: string | null
     userAgent: string | null
+    geoCity: string | null
+    geoRegion: string | null
+    geoCountry: string | null
     scannedAt: Date | null
   }
 
@@ -22476,6 +22482,9 @@ export namespace Prisma {
     servedImageId: number
     ipHash: number
     userAgent: number
+    geoCity: number
+    geoRegion: number
+    geoCountry: number
     scannedAt: number
     _all: number
   }
@@ -22492,6 +22501,9 @@ export namespace Prisma {
     servedImageId?: true
     ipHash?: true
     userAgent?: true
+    geoCity?: true
+    geoRegion?: true
+    geoCountry?: true
     scannedAt?: true
   }
 
@@ -22506,6 +22518,9 @@ export namespace Prisma {
     servedImageId?: true
     ipHash?: true
     userAgent?: true
+    geoCity?: true
+    geoRegion?: true
+    geoCountry?: true
     scannedAt?: true
   }
 
@@ -22520,6 +22535,9 @@ export namespace Prisma {
     servedImageId?: true
     ipHash?: true
     userAgent?: true
+    geoCity?: true
+    geoRegion?: true
+    geoCountry?: true
     scannedAt?: true
     _all?: true
   }
@@ -22607,6 +22625,9 @@ export namespace Prisma {
     servedImageId: string | null
     ipHash: string
     userAgent: string
+    geoCity: string
+    geoRegion: string
+    geoCountry: string
     scannedAt: Date
     _count: ScanLogCountAggregateOutputType | null
     _min: ScanLogMinAggregateOutputType | null
@@ -22638,6 +22659,9 @@ export namespace Prisma {
     servedImageId?: boolean
     ipHash?: boolean
     userAgent?: boolean
+    geoCity?: boolean
+    geoRegion?: boolean
+    geoCountry?: boolean
     scannedAt?: boolean
     bag?: boolean | ScanLog$bagArgs<ExtArgs>
     user?: boolean | ScanLog$userArgs<ExtArgs>
@@ -22655,6 +22679,9 @@ export namespace Prisma {
     servedImageId?: boolean
     ipHash?: boolean
     userAgent?: boolean
+    geoCity?: boolean
+    geoRegion?: boolean
+    geoCountry?: boolean
     scannedAt?: boolean
     bag?: boolean | ScanLog$bagArgs<ExtArgs>
     user?: boolean | ScanLog$userArgs<ExtArgs>
@@ -22672,6 +22699,9 @@ export namespace Prisma {
     servedImageId?: boolean
     ipHash?: boolean
     userAgent?: boolean
+    geoCity?: boolean
+    geoRegion?: boolean
+    geoCountry?: boolean
     scannedAt?: boolean
     bag?: boolean | ScanLog$bagArgs<ExtArgs>
     user?: boolean | ScanLog$userArgs<ExtArgs>
@@ -22689,10 +22719,13 @@ export namespace Prisma {
     servedImageId?: boolean
     ipHash?: boolean
     userAgent?: boolean
+    geoCity?: boolean
+    geoRegion?: boolean
+    geoCountry?: boolean
     scannedAt?: boolean
   }
 
-  export type ScanLogOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "bagId" | "barcodeNo" | "codeType" | "viewerRole" | "servedMode" | "userId" | "servedImageId" | "ipHash" | "userAgent" | "scannedAt", ExtArgs["result"]["scanLog"]>
+  export type ScanLogOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "bagId" | "barcodeNo" | "codeType" | "viewerRole" | "servedMode" | "userId" | "servedImageId" | "ipHash" | "userAgent" | "geoCity" | "geoRegion" | "geoCountry" | "scannedAt", ExtArgs["result"]["scanLog"]>
   export type ScanLogInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     bag?: boolean | ScanLog$bagArgs<ExtArgs>
     user?: boolean | ScanLog$userArgs<ExtArgs>
@@ -22727,6 +22760,9 @@ export namespace Prisma {
       servedImageId: string | null
       ipHash: string
       userAgent: string
+      geoCity: string
+      geoRegion: string
+      geoCountry: string
       scannedAt: Date
     }, ExtArgs["result"]["scanLog"]>
     composites: {}
@@ -23164,6 +23200,9 @@ export namespace Prisma {
     readonly servedImageId: FieldRef<"ScanLog", 'String'>
     readonly ipHash: FieldRef<"ScanLog", 'String'>
     readonly userAgent: FieldRef<"ScanLog", 'String'>
+    readonly geoCity: FieldRef<"ScanLog", 'String'>
+    readonly geoRegion: FieldRef<"ScanLog", 'String'>
+    readonly geoCountry: FieldRef<"ScanLog", 'String'>
     readonly scannedAt: FieldRef<"ScanLog", 'DateTime'>
   }
     
@@ -25039,6 +25078,9 @@ export namespace Prisma {
     servedImageId: 'servedImageId',
     ipHash: 'ipHash',
     userAgent: 'userAgent',
+    geoCity: 'geoCity',
+    geoRegion: 'geoRegion',
+    geoCountry: 'geoCountry',
     scannedAt: 'scannedAt'
   };
 
@@ -27013,6 +27055,9 @@ export namespace Prisma {
     servedImageId?: StringNullableFilter<"ScanLog"> | string | null
     ipHash?: StringFilter<"ScanLog"> | string
     userAgent?: StringFilter<"ScanLog"> | string
+    geoCity?: StringFilter<"ScanLog"> | string
+    geoRegion?: StringFilter<"ScanLog"> | string
+    geoCountry?: StringFilter<"ScanLog"> | string
     scannedAt?: DateTimeFilter<"ScanLog"> | Date | string
     bag?: XOR<BagNullableScalarRelationFilter, BagWhereInput> | null
     user?: XOR<UserNullableScalarRelationFilter, UserWhereInput> | null
@@ -27030,6 +27075,9 @@ export namespace Prisma {
     servedImageId?: SortOrderInput | SortOrder
     ipHash?: SortOrder
     userAgent?: SortOrder
+    geoCity?: SortOrder
+    geoRegion?: SortOrder
+    geoCountry?: SortOrder
     scannedAt?: SortOrder
     bag?: BagOrderByWithRelationInput
     user?: UserOrderByWithRelationInput
@@ -27050,6 +27098,9 @@ export namespace Prisma {
     servedImageId?: StringNullableFilter<"ScanLog"> | string | null
     ipHash?: StringFilter<"ScanLog"> | string
     userAgent?: StringFilter<"ScanLog"> | string
+    geoCity?: StringFilter<"ScanLog"> | string
+    geoRegion?: StringFilter<"ScanLog"> | string
+    geoCountry?: StringFilter<"ScanLog"> | string
     scannedAt?: DateTimeFilter<"ScanLog"> | Date | string
     bag?: XOR<BagNullableScalarRelationFilter, BagWhereInput> | null
     user?: XOR<UserNullableScalarRelationFilter, UserWhereInput> | null
@@ -27067,6 +27118,9 @@ export namespace Prisma {
     servedImageId?: SortOrderInput | SortOrder
     ipHash?: SortOrder
     userAgent?: SortOrder
+    geoCity?: SortOrder
+    geoRegion?: SortOrder
+    geoCountry?: SortOrder
     scannedAt?: SortOrder
     _count?: ScanLogCountOrderByAggregateInput
     _max?: ScanLogMaxOrderByAggregateInput
@@ -27087,6 +27141,9 @@ export namespace Prisma {
     servedImageId?: StringNullableWithAggregatesFilter<"ScanLog"> | string | null
     ipHash?: StringWithAggregatesFilter<"ScanLog"> | string
     userAgent?: StringWithAggregatesFilter<"ScanLog"> | string
+    geoCity?: StringWithAggregatesFilter<"ScanLog"> | string
+    geoRegion?: StringWithAggregatesFilter<"ScanLog"> | string
+    geoCountry?: StringWithAggregatesFilter<"ScanLog"> | string
     scannedAt?: DateTimeWithAggregatesFilter<"ScanLog"> | Date | string
   }
 
@@ -29384,6 +29441,9 @@ export namespace Prisma {
     servedMode?: string
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
     bag?: BagCreateNestedOneWithoutScanLogsInput
     user?: UserCreateNestedOneWithoutScanLogsInput
@@ -29401,6 +29461,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -29412,6 +29475,9 @@ export namespace Prisma {
     servedMode?: StringFieldUpdateOperationsInput | string
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bag?: BagUpdateOneWithoutScanLogsNestedInput
     user?: UserUpdateOneWithoutScanLogsNestedInput
@@ -29429,6 +29495,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -29443,6 +29512,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -29454,6 +29526,9 @@ export namespace Prisma {
     servedMode?: StringFieldUpdateOperationsInput | string
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -29468,6 +29543,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -30938,6 +31016,9 @@ export namespace Prisma {
     servedImageId?: SortOrder
     ipHash?: SortOrder
     userAgent?: SortOrder
+    geoCity?: SortOrder
+    geoRegion?: SortOrder
+    geoCountry?: SortOrder
     scannedAt?: SortOrder
   }
 
@@ -30952,6 +31033,9 @@ export namespace Prisma {
     servedImageId?: SortOrder
     ipHash?: SortOrder
     userAgent?: SortOrder
+    geoCity?: SortOrder
+    geoRegion?: SortOrder
+    geoCountry?: SortOrder
     scannedAt?: SortOrder
   }
 
@@ -30966,6 +31050,9 @@ export namespace Prisma {
     servedImageId?: SortOrder
     ipHash?: SortOrder
     userAgent?: SortOrder
+    geoCity?: SortOrder
+    geoRegion?: SortOrder
+    geoCountry?: SortOrder
     scannedAt?: SortOrder
   }
 
@@ -32085,6 +32172,9 @@ export namespace Prisma {
     servedMode?: string
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
     bag?: BagCreateNestedOneWithoutScanLogsInput
     servedImage?: PublicImageCreateNestedOneWithoutScanLogsInput
@@ -32100,6 +32190,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -32224,6 +32317,9 @@ export namespace Prisma {
     servedImageId?: StringNullableFilter<"ScanLog"> | string | null
     ipHash?: StringFilter<"ScanLog"> | string
     userAgent?: StringFilter<"ScanLog"> | string
+    geoCity?: StringFilter<"ScanLog"> | string
+    geoRegion?: StringFilter<"ScanLog"> | string
+    geoCountry?: StringFilter<"ScanLog"> | string
     scannedAt?: DateTimeFilter<"ScanLog"> | Date | string
   }
 
@@ -32373,6 +32469,9 @@ export namespace Prisma {
     servedMode?: string
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
     bag?: BagCreateNestedOneWithoutScanLogsInput
     user?: UserCreateNestedOneWithoutScanLogsInput
@@ -32388,6 +32487,9 @@ export namespace Prisma {
     userId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -32571,6 +32673,9 @@ export namespace Prisma {
     servedMode?: string
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
     user?: UserCreateNestedOneWithoutScanLogsInput
     servedImage?: PublicImageCreateNestedOneWithoutScanLogsInput
@@ -32586,6 +32691,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -34723,6 +34831,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -34923,6 +35034,9 @@ export namespace Prisma {
     servedMode?: StringFieldUpdateOperationsInput | string
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bag?: BagUpdateOneWithoutScanLogsNestedInput
     servedImage?: PublicImageUpdateOneWithoutScanLogsNestedInput
@@ -34938,6 +35052,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -34951,6 +35068,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35025,6 +35145,9 @@ export namespace Prisma {
     userId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -35225,6 +35348,9 @@ export namespace Prisma {
     servedMode?: StringFieldUpdateOperationsInput | string
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     bag?: BagUpdateOneWithoutScanLogsNestedInput
     user?: UserUpdateOneWithoutScanLogsNestedInput
@@ -35240,6 +35366,9 @@ export namespace Prisma {
     userId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35253,6 +35382,9 @@ export namespace Prisma {
     userId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35296,6 +35428,9 @@ export namespace Prisma {
     servedImageId?: string | null
     ipHash?: string
     userAgent?: string
+    geoCity?: string
+    geoRegion?: string
+    geoCountry?: string
     scannedAt?: Date | string
   }
 
@@ -35397,6 +35532,9 @@ export namespace Prisma {
     servedMode?: StringFieldUpdateOperationsInput | string
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneWithoutScanLogsNestedInput
     servedImage?: PublicImageUpdateOneWithoutScanLogsNestedInput
@@ -35412,6 +35550,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35425,6 +35566,9 @@ export namespace Prisma {
     servedImageId?: NullableStringFieldUpdateOperationsInput | string | null
     ipHash?: StringFieldUpdateOperationsInput | string
     userAgent?: StringFieldUpdateOperationsInput | string
+    geoCity?: StringFieldUpdateOperationsInput | string
+    geoRegion?: StringFieldUpdateOperationsInput | string
+    geoCountry?: StringFieldUpdateOperationsInput | string
     scannedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { hashClientIp, signPublicImageToken } from "@/lib/auth";
+import { signPublicImageToken } from "@/lib/auth";
+import { extractScanRequestMeta } from "@/lib/scan-request-server";
 import { prisma } from "@/lib/prisma";
 import {
   fmtDateGB,
@@ -39,11 +40,7 @@ async function PublicQrContent({
   ]);
 
   const headerList = await headers();
-  const rawIp =
-    headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    headerList.get("x-real-ip") ??
-    null;
-  const userAgent = (headerList.get("user-agent") ?? "").slice(0, 180);
+  const scanMeta = extractScanRequestMeta(headerList);
 
   if (!bag) {
     if (preGenerated) {
@@ -128,8 +125,7 @@ async function PublicQrContent({
         effectiveMode === "image_only" || effectiveMode === "image_and_card"
           ? targetImageId
           : null,
-      ipHash: hashClientIp(rawIp),
-      userAgent,
+      ...scanMeta,
     },
   });
 

@@ -403,6 +403,9 @@ model ScanLog {
   servedImageId String?
   ipHash        String   @default("")
   userAgent     String   @default("")
+  geoCity       String   @default("")
+  geoRegion     String   @default("")
+  geoCountry    String   @default("")
   scannedAt     DateTime @default(now())
 
   bag         Bag?         @relation(fields: [bagId], references: [id], onDelete: SetNull)

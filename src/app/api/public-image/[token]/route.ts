@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { hashClientIp, verifyPublicImageToken } from "@/lib/auth";
+import { verifyPublicImageToken } from "@/lib/auth";
+import { extractScanRequestMeta } from "@/lib/scan-request-server";
 import { prisma } from "@/lib/prisma";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
@@ -43,11 +44,7 @@ export async function GET(
   }
 
   if (!signedImageId) {
-    const rawIp =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      request.headers.get("x-real-ip") ??
-      null;
-    const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 180);
+    const scanMeta = extractScanRequestMeta(request.headers);
 
     await prisma.scanLog.create({
       data: {
@@ -57,8 +54,7 @@ export async function GET(
         viewerRole: "public",
         servedMode: "direct_image",
         servedImageId: image.id,
-        ipHash: hashClientIp(rawIp),
-        userAgent,
+        ...scanMeta,
       },
     });
   }

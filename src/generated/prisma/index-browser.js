@@ -446,6 +446,9 @@ exports.Prisma.ScanLogScalarFieldEnum = {
   servedImageId: 'servedImageId',
   ipHash: 'ipHash',
   userAgent: 'userAgent',
+  geoCity: 'geoCity',
+  geoRegion: 'geoRegion',
+  geoCountry: 'geoCountry',
   scannedAt: 'scannedAt'
 };
 

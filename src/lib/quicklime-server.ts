@@ -287,6 +287,10 @@ type RecentScanLogRecord = {
   userId: string | null;
   servedImageId: string | null;
   ipHash: string | null;
+  userAgent: string;
+  geoCity: string;
+  geoRegion: string;
+  geoCountry: string;
   scannedAt: Date;
 };
 
@@ -391,6 +395,10 @@ function buildScanAnalytics(
       ? imageMap.get(log.servedImageId) ?? null
       : null,
     ipHash: log.ipHash,
+    userAgent: log.userAgent,
+    geoCity: log.geoCity,
+    geoRegion: log.geoRegion,
+    geoCountry: log.geoCountry,
     scannedAt: log.scannedAt.toISOString(),
   }));
 
@@ -461,6 +469,10 @@ export async function computeDashboardSnapshot(
         userId: true,
         servedImageId: true,
         ipHash: true,
+        userAgent: true,
+        geoCity: true,
+        geoRegion: true,
+        geoCountry: true,
         scannedAt: true,
       },
     }),

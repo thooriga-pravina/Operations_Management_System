@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser, hashClientIp } from "@/lib/auth";
+import { getAuthenticatedUser } from "@/lib/auth";
 import { parseScannedCode } from "@/lib/codes";
+import { extractScanRequestMeta } from "@/lib/scan-request-server";
 import { prisma } from "@/lib/prisma";
 import { getBagFullTraceability } from "@/lib/quicklime-server";
 import { ensureSeeded } from "@/lib/seed";
@@ -56,11 +57,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const rawIp =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      request.headers.get("x-real-ip") ??
-      null;
-    const userAgent = (request.headers.get("user-agent") ?? "").slice(0, 180);
+    const scanMeta = extractScanRequestMeta(request.headers);
 
     await prisma.scanLog.create({
       data: {
@@ -70,8 +67,7 @@ export async function POST(request: NextRequest) {
         viewerRole: "staff",
         servedMode: "full_traceability",
         userId: user.id,
-        ipHash: hashClientIp(rawIp),
-        userAgent,
+        ...scanMeta,
       },
     });
 

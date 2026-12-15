@@ -370,6 +370,157 @@ async function verifyScanSpecifiedLabQcFlow(baseUrl, cookie) {
   }
 }
 
+async function verifyScanLogsDrilldownAndCalendars(baseUrl, cookie) {
+  const authHeaders = {
+    Cookie: cookie,
+    "Content-Type": "application/json",
+  };
+  const testBarcode = "Z9998";
+  const testQrToken = `verify-logs-${Date.now()}`;
+  const packedDate = "2026-11-18";
+
+  await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+  await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+
+  try {
+    // 1. Ensure /api/logs rejects unauthenticated requests
+    const unauthRes = await timedFetch(`${baseUrl}/api/logs`);
+    assert(
+      unauthRes.res.status === 401,
+      `Unauthenticated GET /api/logs expected 401, got ${unauthRes.res.status}`
+    );
+
+    // 2. Pack temporary test bag onto Z9998 with distinct packedDate
+    await prisma.barcodeToken.create({
+      data: {
+        barcodeNo: testBarcode,
+        ordinal: 359973,
+        qrToken: testQrToken,
+        status: "UNUSED",
+      },
+    });
+
+    const packRes = await timedFetch(`${baseUrl}/api/packing`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        common: {
+          packedDate,
+          shift: "A",
+          kiln: "Kiln 1",
+          screen: "Kiln 1 Screen",
+          size: "K1 Size 1",
+          silo: "Silo 1",
+          location: "Quicklime Storage Area",
+          packedBy: "Logs E2E Script",
+          remarks: "Temporary scan logs verification bag",
+        },
+        rows: [{ barcodeNo: testBarcode, qty: 1.0 }],
+      }),
+    });
+    assert(
+      packRes.res.status === 200 || packRes.res.status === 201,
+      `Pack Z9998 failed (${packRes.res.status}): ${packRes.text}`
+    );
+
+    // 3. Trigger public QR scan with iPhone UA + Vercel geo headers + staff trace
+    const publicScanRes = await timedFetch(`${baseUrl}/q/${testQrToken}`, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+        "x-vercel-ip-city": "Chennai",
+        "x-vercel-ip-country-region": "TN",
+        "x-vercel-ip-country": "IN",
+      },
+    });
+    assert(
+      publicScanRes.res.status === 200,
+      `Public scan /q/${testQrToken} expected 200, got ${publicScanRes.res.status}`
+    );
+
+    const staffScanRes = await timedFetch(`${baseUrl}/api/scan/resolve`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ rawCode: testBarcode }),
+    });
+    assert(
+      staffScanRes.res.status === 200,
+      `Staff scan resolve Z9998 expected 200, got ${staffScanRes.res.status}`
+    );
+
+    // 4. Verify /api/logs?bag=Z9998 drilldown + device/geo capture
+    const bagLogsRes = await timedFetch(
+      `${baseUrl}/api/logs?bag=${encodeURIComponent(testBarcode)}&tzOffset=330`,
+      { headers: authHeaders }
+    );
+    assert(
+      bagLogsRes.res.status === 200,
+      `GET /api/logs?bag=Z9998 failed (${bagLogsRes.res.status})`
+    );
+    const bagLogsJson = JSON.parse(bagLogsRes.text);
+    assert(
+      bagLogsJson.bagContext?.barcodeNo === testBarcode &&
+        bagLogsJson.bagContext?.totalAllTime === 2 &&
+        bagLogsJson.bagContext?.publicAllTime === 1 &&
+        bagLogsJson.bagContext?.staffAllTime === 1,
+      `Unexpected bagContext counts for Z9998: ${JSON.stringify(bagLogsJson.bagContext)}`
+    );
+    const pubRow = bagLogsJson.logs?.find((l) => l.viewerRole === "public");
+    assert(
+      pubRow &&
+        pubRow.userAgent.includes("iPhone") &&
+        typeof pubRow.geoCountry === "string",
+      "Public ScanLog row did not preserve iPhone UA or geoCountry string"
+    );
+
+    // 5. Verify Packed Date + Today Scan Date + Negative date filters
+    const packedLogsRes = await timedFetch(
+      `${baseUrl}/api/logs?packedDate=${packedDate}&scanPreset=today&tzOffset=330`,
+      { headers: authHeaders }
+    );
+    assert(
+      packedLogsRes.res.status === 200,
+      `GET /api/logs packedDate+today failed (${packedLogsRes.res.status})`
+    );
+    const packedJson = JSON.parse(packedLogsRes.text);
+    assert(
+      packedJson.summary?.totalScans >= 2 &&
+        packedJson.logs?.some((l) => l.barcodeNo === testBarcode) &&
+        packedJson.summary?.todayTotal >= 2,
+      `Expected >=2 scans for packedDate=${packedDate} scanned today, got ${packedJson.summary?.totalScans}`
+    );
+
+    const emptyDateRes = await timedFetch(
+      `${baseUrl}/api/logs?bag=${testBarcode}&scanPreset=date&scanDate=2025-01-01&tzOffset=330`,
+      { headers: authHeaders }
+    );
+    const emptyDateJson = JSON.parse(emptyDateRes.text);
+    assert(
+      emptyDateJson.logs?.length === 0 && emptyDateJson.summary?.totalScans === 0,
+      `Expected 0 logs on scanDate=2025-01-01, got ${emptyDateJson.logs?.length}`
+    );
+
+    // 6. Verify SSR /logs?bag=Z9998 drilldown HTML renders cleanly
+    const pageRes = await timedFetch(
+      `${baseUrl}/logs?bag=${encodeURIComponent(testBarcode)}`,
+      { headers: authHeaders }
+    );
+    assert(
+      pageRes.res.status === 200 && pageRes.text.includes(`Bag ${testBarcode}`),
+      `GET /logs?bag=${testBarcode} failed SSR drilldown check (${pageRes.res.status})`
+    );
+
+    console.log(
+      `[PASS] Scan Logs Drilldown & Calendars: bag=${testBarcode} drilldown, readable iPhone UA, geo capture (${pubRow.geoCity || "local"}/${pubRow.geoCountry || "-"}), today & packedDate filters verified.`
+    );
+  } finally {
+    await prisma.scanLog.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.bag.deleteMany({ where: { barcodeNo: testBarcode } });
+    await prisma.barcodeToken.deleteMany({ where: { barcodeNo: testBarcode } });
+  }
+}
+
 async function main() {
   const baseUrl = parseBaseUrl();
   console.log(`Running LimeTrace verification against: ${baseUrl}`);
@@ -378,7 +529,8 @@ async function main() {
   const cookie = await signInAsAdmin(baseUrl);
   await verifyDashboardAndDrilldowns(baseUrl, cookie);
   await verifyScanSpecifiedLabQcFlow(baseUrl, cookie);
-  console.log("All database, RLS, security, Scan-to-QC, and app checks passed.");
+  await verifyScanLogsDrilldownAndCalendars(baseUrl, cookie);
+  console.log("All database, RLS, security, Scan-to-QC, Scan Logs, and app checks passed.");
 }
 
 main()

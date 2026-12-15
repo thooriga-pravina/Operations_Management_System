@@ -1,70 +1,53 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
-import { LogsClient, type ScanLogRow } from "@/components/LogsClient";
-import { prisma } from "@/lib/prisma";
+import { LogsClient } from "@/components/LogsClient";
+import { queryScanLogs } from "@/lib/scan-logs-server";
+import { PLANT_TZ_OFFSET_MINUTES } from "@/lib/scan-request-meta";
 import { requireServerUser } from "@/lib/server-guard";
 
-async function LogsContent() {
-  await connection();
-  const user = await requireServerUser();
+function firstParam(
+  val: string | string[] | undefined
+): string | undefined {
+  return Array.isArray(val) ? val[0] : val;
+}
 
-  const [rawLogs, roleCounts, uniqueBarcodeGroups] = await Promise.all([
-    prisma.scanLog.findMany({
-      orderBy: { scannedAt: "desc" },
-      take: 150,
-      include: {
-        user: { select: { name: true } },
-        servedImage: { select: { label: true } },
-      },
-    }),
-    prisma.scanLog.groupBy({
-      by: ["viewerRole"],
-      _count: { _all: true },
-    }),
-    prisma.scanLog.groupBy({
-      by: ["barcodeNo"],
-      where: { barcodeNo: { not: "" } },
-    }),
+async function LogsContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await connection();
+  const [user, resolved] = await Promise.all([
+    requireServerUser(),
+    searchParams,
   ]);
 
-  let publicScans = 0;
-  let staffScans = 0;
-  for (const row of roleCounts) {
-    if (row.viewerRole === "public") publicScans += row._count._all;
-    else if (row.viewerRole === "staff") staffScans += row._count._all;
-  }
+  const data = await queryScanLogs({
+    bag: firstParam(resolved.bag),
+    scanPreset: firstParam(resolved.scanPreset),
+    scanDate: firstParam(resolved.scanDate),
+    packedDate: firstParam(resolved.packedDate),
+    role: firstParam(resolved.role),
+    codeType: firstParam(resolved.codeType),
+    q: firstParam(resolved.q),
+    tzOffset: firstParam(resolved.tzOffset) ?? PLANT_TZ_OFFSET_MINUTES,
+  });
 
-  const summary = {
-    totalScans:
-      roleCounts.reduce((sum, r) => sum + r._count._all, 0) ||
-      publicScans + staffScans,
-    publicScans,
-    staffScans,
-    uniqueBags: uniqueBarcodeGroups.length,
-  };
-
-  const logs: ScanLogRow[] = rawLogs.map((log) => ({
-    id: log.id,
-    barcodeNo: log.barcodeNo,
-    codeType: log.codeType,
-    viewerRole: log.viewerRole,
-    servedMode: log.servedMode,
-    userName: log.user?.name ?? null,
-    servedImageLabel: log.servedImage?.label ?? null,
-    ipHash: log.ipHash,
-    userAgent: log.userAgent,
-    scannedAt: log.scannedAt.toISOString(),
-  }));
+  const navKey = JSON.stringify(data.appliedFilters);
 
   return (
     <AppShell user={user}>
-      <LogsClient logs={logs} summary={summary} />
+      <LogsClient key={navKey} initialData={data} />
     </AppShell>
   );
 }
 
-export default function LogsPage() {
+export default function LogsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   return (
     <Suspense
       fallback={
@@ -73,7 +56,7 @@ export default function LogsPage() {
         </div>
       }
     >
-      <LogsContent />
+      <LogsContent searchParams={searchParams} />
     </Suspense>
   );
 }
