@@ -3,11 +3,12 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/AppShell";
 import { DashboardClient } from "@/components/DashboardClient";
 import { computeDashboardSnapshot } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function DashboardContent() {
   await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/dashboard");
+  if (restrictedView) return restrictedView;
   const today = new Date().toISOString().slice(0, 10);
   const currentMonth = today.slice(0, 7);
   const snapshot = await computeDashboardSnapshot("date", today, currentMonth);

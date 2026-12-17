@@ -116,6 +116,8 @@ interface ScannedLabBag {
   qcAttachment: { id: string; fileName: string; sizeBytes: number } | null;
   reQcRequired: boolean;
   reQcReason: string;
+  expiryDate?: string;
+  shelf?: { text: string; days: number | null; endDate: string };
   allocationStatus: string;
   dispatchInfo: { vehicle: string; qcStatus: string } | null;
 }
@@ -128,6 +130,7 @@ export function QualityClient({
   initialReQc,
   today,
   initialCode = "",
+  userRole = "admin",
 }: {
   master: MasterSnapshot;
   initialPending: QualityBatch[];
@@ -136,6 +139,7 @@ export function QualityClient({
   initialReQc: ReQcBag[];
   today: string;
   initialCode?: string;
+  userRole?: string;
 }) {
   const [pending, setPending] = useState<QualityBatch[]>(initialPending);
   const [approved, setApproved] = useState<QualityBatch[]>(initialApproved);
@@ -174,6 +178,7 @@ export function QualityClient({
   const [bagLocation, setBagLocation] = useState("");
   const [bagKiln, setBagKiln] = useState("");
   const [bagSilo, setBagSilo] = useState("");
+  const [bagExpiryDate, setBagExpiryDate] = useState("");
   const [bagRemarks, setBagRemarks] = useState("");
   const [applyToBatch, setApplyToBatch] = useState(false);
 
@@ -215,6 +220,7 @@ export function QualityClient({
       setBagLocation(bag.location);
       setBagKiln(bag.kiln);
       setBagSilo(bag.silo);
+      setBagExpiryDate(bag.expiryDate || "");
       setBagRemarks(bag.remarks || "");
       setApplyToBatch(false);
       setQcDate(bag.qcDate || today);
@@ -234,12 +240,12 @@ export function QualityClient({
   );
 
   const lookupBag = useCallback(
-    async (rawCode: string) => {
+    async (rawCode: string, preserveNotice = false) => {
       const cleaned = rawCode.trim();
       if (!cleaned) return;
       setScanning(true);
       setError(null);
-      setNotice(null);
+      if (!preserveNotice) setNotice(null);
       try {
         const res = await fetch("/api/scan/resolve", {
           method: "POST",
@@ -404,7 +410,7 @@ export function QualityClient({
     }
   }
 
-  async function submitDecision(decision: "approve" | "reject") {
+  async function submitDecision(decision: "approve" | "reject" | "save_only") {
     setError(null);
     setNotice(null);
 
@@ -419,12 +425,13 @@ export function QualityClient({
         ? {
             decision,
             bagId: scannedBag.id,
-            applyToBatch,
+            applyToBatch: decision !== "save_only" && applyToBatch,
             qty: bagQty,
             size: bagSize,
             location: bagLocation,
             kiln: bagKiln,
             silo: bagSilo,
+            expiryDate: bagExpiryDate,
             bagRemarks,
             qcDate,
             qcBy,
@@ -450,7 +457,7 @@ export function QualityClient({
         body: JSON.stringify(payload),
       });
       const data = (await res.json()) as {
-        decision?: "approve" | "reject";
+        decision?: "approve" | "reject" | "save_only";
         finalLot?: string;
         updatedCount?: number;
         bagBarcodeNo?: string | null;
@@ -462,7 +469,16 @@ export function QualityClient({
         return;
       }
 
-      if (data.decision === "reject") {
+      if (data.decision === "save_only") {
+        setNotice(
+          `Saved updated product values for Bag ${scannedBag?.barcodeNo ?? data.bagBarcodeNo ?? ""} (${data.finalLot}).`
+        );
+        await reload(scannedBag?.batchId ?? selectedBatchId);
+        if (scannedBag?.barcodeNo) {
+          await lookupBag(scannedBag.barcodeNo, true);
+        }
+        return;
+      } else if (data.decision === "reject") {
         setNotice(
           scannedBag && !applyToBatch
             ? `Bag ${scannedBag.barcodeNo} marked QC Rejected and moved to Hold.`
@@ -751,10 +767,12 @@ export function QualityClient({
               type="success"
               message={notice}
               action={
-                <Link href="/dispatch" className={ui.btnTeal}>
-                  Load Approved Stock
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                userRole !== "qc" ? (
+                  <Link href="/dispatch" className={ui.btnTeal}>
+                    Load Approved Stock
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : undefined
               }
             />
 
@@ -872,6 +890,21 @@ export function QualityClient({
                     </select>
                   </div>
                   <div>
+                    <label className={ui.label}>Expiry Date</label>
+                    <input
+                      type="date"
+                      disabled={isBagLocked}
+                      value={bagExpiryDate}
+                      onChange={(e) => setBagExpiryDate(e.target.value)}
+                      className={ui.input}
+                    />
+                    {!bagExpiryDate && scannedBag.shelf?.endDate && (
+                      <div className="mt-1 text-[10px] text-zinc-500">
+                        Default shelf end: {fmtDateGB(scannedBag.shelf.endDate)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="sm:col-span-2">
                     <label className={ui.label}>Bag Remarks</label>
                     <input
                       type="text"
@@ -1022,7 +1055,17 @@ export function QualityClient({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <div className="flex flex-wrap items-center gap-2">
+                {scannedBag && (
+                  <button
+                    type="button"
+                    onClick={() => void submitDecision("save_only")}
+                    disabled={saving || isBagLocked}
+                    className={ui.btnSecondary}
+                  >
+                    {saving ? "Saving..." : "Save Product Edits"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void submitDecision("reject")}

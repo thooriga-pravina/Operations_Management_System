@@ -34,6 +34,7 @@ async function QualityContent({
         initialReQc={workbench.reQcAvailable}
         today={today}
         initialCode={initialCode}
+        userRole={user.role}
       />
     </AppShell>
   );

@@ -1,15 +1,17 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
+import { OVERVIEW_READ_ROLES } from "@/lib/roles";
 import { queryScanLogs } from "@/lib/scan-logs-server";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    OVERVIEW_READ_ROLES,
+    "view Scan Activity Logs"
+  );
+  if ("response" in guard) return guard.response;
 
   const sp = request.nextUrl.searchParams;
   const data = await queryScanLogs({

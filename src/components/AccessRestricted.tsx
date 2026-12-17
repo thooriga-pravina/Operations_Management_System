@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ShieldAlert } from "lucide-react";
 import {
+  canAccessRoute,
   getRoleHomePath,
   getRoleLabel,
   type UserRole,
@@ -44,12 +45,14 @@ export function AccessRestricted({
             <span>Go to My Workspace</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
-          >
-            Overview Dashboard
-          </Link>
+          {canAccessRoute(userRole, "/dashboard") && (
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+            >
+              Overview Dashboard
+            </Link>
+          )}
         </div>
       </div>
     </div>

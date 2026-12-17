@@ -131,7 +131,7 @@ const SIMPLE_NAV_DEFS: SimpleNavDef[] = [
     ],
     candidates: [
       { href: "/dispatch", label: "Orders & Dispatch", shortLabel: "Dispatch" },
-      { href: "/dispatch-qc", label: "Gate QC & Returns", shortLabel: "Gate QC" },
+      { href: "/dispatch-qc", label: "Gate Dispatch QC", shortLabel: "Gate QC" },
       { href: "/orders", label: "Orders & Invoices", shortLabel: "Orders" },
       { href: "/invoices", label: "Invoices", shortLabel: "Invoices" },
       { href: "/returns", label: "Returns", shortLabel: "Returns" },
@@ -285,6 +285,8 @@ function SidebarContent({
   })).filter((group) => group.items.length > 0);
   const showSettingsNav = canAccessRoute(normalizedRole, "/settings");
   const showLogsNav = canAccessRoute(normalizedRole, "/logs");
+  const showModeSwitcher = normalizedRole !== "qc";
+  const effectiveMode: UiMode = showModeSwitcher ? uiMode : "simple";
   const homeHref = getRoleHomePath(normalizedRole);
 
   return (
@@ -304,36 +306,44 @@ function SidebarContent({
       </div>
 
       {/* Mode Switcher */}
-      <div className="px-3 pt-3">
-        <div className="grid grid-cols-2 rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-[11px] font-semibold">
-          <button
-            type="button"
-            onClick={() => setStoredUiMode("simple")}
-            className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
-              uiMode === "simple"
-                ? "bg-white text-teal-800 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-900"
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            Simple
-          </button>
-          <button
-            type="button"
-            onClick={() => setStoredUiMode("full")}
-            className={`rounded-lg py-1.5 transition ${
-              uiMode === "full"
-                ? "bg-white text-zinc-950 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-900"
-            }`}
-          >
-            Full ERP
-          </button>
+      {showModeSwitcher ? (
+        <div className="px-3 pt-3">
+          <div className="grid grid-cols-2 rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setStoredUiMode("simple")}
+              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
+                uiMode === "simple"
+                  ? "bg-white text-teal-800 shadow-2xs"
+                  : "text-zinc-500 hover:text-zinc-900"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              Simple
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoredUiMode("full")}
+              className={`rounded-lg py-1.5 transition ${
+                uiMode === "full"
+                  ? "bg-white text-zinc-950 shadow-2xs"
+                  : "text-zinc-500 hover:text-zinc-900"
+              }`}
+            >
+              Full ERP
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="px-3 pt-3">
+          <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
+            QA Checking Mode
+          </div>
+        </div>
+      )}
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {uiMode === "simple" ? (
+        {effectiveMode === "simple" ? (
           <div className="space-y-1">
             {simpleNavItems.map((item) => {
               const Icon = item.icon;
@@ -498,7 +508,8 @@ export function AppShell({ user, children }: AppShellProps) {
     const cleaned = quickCode.trim();
     if (!cleaned) return;
     setQuickCode("");
-    router.push(`/scanner?code=${encodeURIComponent(cleaned)}`);
+    const targetPath = normalizedRole === "qc" ? "/quality" : "/scanner";
+    router.push(`${targetPath}?code=${encodeURIComponent(cleaned)}`);
   }
 
   const allFullItems = FULL_NAV_GROUPS.flatMap((g) => g.items);

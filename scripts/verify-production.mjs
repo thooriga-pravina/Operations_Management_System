@@ -666,16 +666,30 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectPageMarker("packing", "/quality", "Department Access Restricted");
     await expectPageMarker("packing", "/settings", "Department Access Restricted");
 
-    // 3. Lab QC role: allowed on quality/dispatch-qc, blocked 403 on packing/barcodes/orders/dispatch/transfers
+    // 3. QA Checking (qc) role: allowed ONLY on quality, dispatch-qc, scanner; blocked 403 on dashboard/stock/lots/logs/returns/packing/barcodes/orders/dispatch/transfers/settings
     await expectStatus("qc", "GET", "/api/quality", 200);
     await expectStatus("qc", "GET", "/api/dispatch-qc", 200);
+    await expectStatus("qc", "GET", "/api/dashboard", 403);
+    await expectStatus("qc", "GET", "/api/stock", 403);
+    await expectStatus("qc", "PATCH", "/api/stock", 403, {});
+    await expectStatus("qc", "GET", "/api/lots", 403);
+    await expectStatus("qc", "GET", "/api/logs", 403);
+    await expectStatus("qc", "GET", "/api/returns", 403);
+    await expectStatus("qc", "POST", "/api/returns", 403, {});
     await expectStatus("qc", "POST", "/api/packing", 403, {});
     await expectStatus("qc", "POST", "/api/barcodes", 403, { count: 1 });
     await expectStatus("qc", "POST", "/api/dispatch", 403, {});
     await expectStatus("qc", "POST", "/api/orders", 403, {});
     await expectStatus("qc", "POST", "/api/transfers", 403, {});
     await expectStatus("qc", "GET", "/api/users", 403);
+    await expectPageMarker("qc", "/quality", "QA Checking Mode");
+    await expectPageMarker("qc", "/dashboard", "Department Access Restricted");
+    await expectPageMarker("qc", "/stock", "Department Access Restricted");
+    await expectPageMarker("qc", "/lots", "Department Access Restricted");
+    await expectPageMarker("qc", "/logs", "Department Access Restricted");
+    await expectPageMarker("qc", "/returns", "Department Access Restricted");
     await expectPageMarker("qc", "/packing", "Department Access Restricted");
+    await expectPageMarker("qc", "/settings", "Department Access Restricted");
 
     // 4. Dispatch role: allowed on dispatch/orders/invoices, blocked 403 on Lab QC, Gate QC, packing, users
     await expectStatus("dispatch", "GET", "/api/orders", 200);
@@ -696,9 +710,201 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectStatus("management", "POST", "/api/packing", 403, {});
     await expectStatus("management", "POST", "/api/quality", 403, {});
     await expectStatus("management", "POST", "/api/dispatch", 403, {});
+    await expectStatus("management", "PATCH", "/api/stock", 403, {});
     await expectStatus("management", "POST", "/api/transfers", 403, {});
     await expectPageMarker("management", "/orders", "Read-Only Management View");
     await expectPageMarker("management", "/settings", "Department Access Restricted");
+
+    // 5b. Full Multi-Role Factory Flow Order: Packing -> QA Scan & Edit/Approve -> Dispatch Truck -> QA Gate Release -> Management Invoice Trace
+    const flowBarcode = "Z9995";
+    const flowQrToken = "E2E-FLOW-9995";
+    const flowCustName = "E2E Flow Customer";
+    const flowPoNo = "E2E-FLOW-PO";
+    const flowVehicle = "E2EFLOW1";
+    const flowInvoice = "INV-E2E-FLOW";
+
+    const cleanupFlow = async () => {
+      await prisma.scanLog.deleteMany({ where: { barcodeNo: flowBarcode } });
+      await prisma.dispatchItem.deleteMany({ where: { barcodeNo: flowBarcode } });
+      await prisma.dispatchBatch.deleteMany({
+        where: { vehicle: flowVehicle, invoice: flowInvoice },
+      });
+      await prisma.purchaseOrder.deleteMany({ where: { poNumber: flowPoNo } });
+      await prisma.customer.deleteMany({ where: { name: flowCustName } });
+      await prisma.stockTransfer.deleteMany({ where: { barcodeNo: flowBarcode } });
+      await prisma.bag.deleteMany({ where: { barcodeNo: flowBarcode } });
+      await prisma.barcodeToken.deleteMany({ where: { barcodeNo: flowBarcode } });
+    };
+
+    await cleanupFlow();
+    try {
+      await prisma.barcodeToken.create({
+        data: {
+          ordinal: 9995,
+          barcodeNo: flowBarcode,
+          qrToken: flowQrToken,
+          status: "UNUSED",
+        },
+      });
+      const today = new Date().toISOString().slice(0, 10);
+      const packExp = addUtcDaysYmd(today, 14);
+      const qaExp = addUtcDaysYmd(today, 45);
+
+      // Step 1: Packing Dept packs bag onto Z9995
+      await expectStatus("packing", "POST", "/api/packing", 201, {
+        common: {
+          packedDate: today,
+          expiryDate: packExp,
+          shift: "A",
+          kiln: "Kiln 1",
+          screen: "Kiln 1 Screen",
+          size: "K1 Size 1",
+          silo: "Silo 1",
+          location: "Quicklime Storage Area",
+          packedBy: "Packing Dept E2E",
+          remarks: "Factory flow packing test",
+        },
+        rows: [{ barcodeNo: flowBarcode, qty: 0.95 }],
+      });
+
+      // Step 2a: QA Checking scans Z9995, edits product values (qty + expiry + bay) with save_only
+      const scanText = await expectStatus("qc", "POST", "/api/scan/resolve", 200, {
+        rawCode: flowBarcode,
+      });
+      const scannedBagId = JSON.parse(scanText).bag?.id;
+      assert(scannedBagId, "Expected resolved bag ID for Z9995");
+
+      await expectStatus("qc", "POST", "/api/quality", 200, {
+        decision: "save_only",
+        bagId: scannedBagId,
+        qty: 0.985,
+        size: "K1 Size 1",
+        location: "Warehouse Storage Area",
+        kiln: "Kiln 1",
+        silo: "Silo 1",
+        expiryDate: qaExp,
+        bagRemarks: "Adjusted weight & expiry at QA station",
+      });
+
+      const bagAfterEdit = await prisma.bag.findUnique({
+        where: { id: scannedBagId },
+      });
+      assert(
+        bagAfterEdit &&
+          Math.abs(bagAfterEdit.qty - 0.985) < 0.0001 &&
+          bagAfterEdit.expiryDate === qaExp &&
+          bagAfterEdit.location === "Warehouse Storage Area" &&
+          !bagAfterEdit.qualityApproved,
+        `QA save_only mismatch: ${JSON.stringify(bagAfterEdit)}`
+      );
+
+      // Step 2b: QA Checking approves bag Z9995 with CaO 94.2%
+      await expectStatus("qc", "POST", "/api/quality", 200, {
+        decision: "approve",
+        bagId: scannedBagId,
+        qty: 0.985,
+        size: "K1 Size 1",
+        location: "Warehouse Storage Area",
+        kiln: "Kiln 1",
+        silo: "Silo 1",
+        expiryDate: qaExp,
+        bagRemarks: "Adjusted weight & expiry at QA station",
+        qcDate: today,
+        qcBy: "Dr. Anita Verma",
+        qcPurity: 94.2,
+        quality: "High Purity",
+        qcRemarks: "Factory flow QA approved",
+      });
+
+      // Step 3: Dispatch creates Customer + PO and loads QA-approved bag onto Truck
+      const custText = await expectStatus("dispatch", "POST", "/api/orders", 201, {
+        action: "createCustomer",
+        name: flowCustName,
+        destination: "E2E Plant Yard",
+      });
+      const flowCustomerId = JSON.parse(custText).customer?.id;
+      assert(flowCustomerId, "Expected temp flow customer ID");
+
+      const poText = await expectStatus("dispatch", "POST", "/api/orders", 201, {
+        action: "createPO",
+        customerId: flowCustomerId,
+        poNumber: flowPoNo,
+        poDate: today,
+        poReceivedDate: today,
+        poApprovedDate: today,
+        size: "K1 Size 1",
+        quality: "High Purity",
+        qty: 1.0,
+        dueDate: qaExp,
+      });
+      const flowPoId = JSON.parse(poText).po?.id;
+      assert(flowPoId, "Expected temp flow PO ID");
+
+      const transporter = await prisma.transporter.findFirst({
+        where: { active: true },
+      });
+      assert(transporter, "No active transporter found for flow test");
+
+      const truckText = await expectStatus("dispatch", "POST", "/api/dispatch", 201, {
+        dispatchDate: today,
+        transporterId: transporter.id,
+        vehicle: flowVehicle,
+        invoice: flowInvoice,
+        poId: flowPoId,
+        size: "K1 Size 1",
+        quality: "High Purity",
+        primaryBags: 1,
+        loadingShift: "A",
+        loadedBy: "Dispatch Dept E2E",
+        weighbridgeWeight: 0.99,
+        bagIds: [scannedBagId],
+      });
+      const flowBatch = JSON.parse(truckText).batch;
+      assert(
+        flowBatch?.id && flowBatch.qcStatus === "Pending",
+        `Expected Pending Gate QC truck batch, got ${JSON.stringify(flowBatch)}`
+      );
+
+      // Step 4: QA Checking releases truck at Gate Dispatch QC
+      await expectStatus("qc", "POST", "/api/dispatch-qc", 200, {
+        batchId: flowBatch.id,
+        decision: "Approved",
+        qcDate: today,
+        qcBy: "Dr. Anita Verma",
+        remarks: "Gate released E2E",
+      });
+      const releasedBatch = await prisma.dispatchBatch.findUnique({
+        where: { id: flowBatch.id },
+      });
+      assert(
+        releasedBatch?.qcStatus === "Approved",
+        `Expected Gate QC Approved, got ${releasedBatch?.qcStatus}`
+      );
+
+      // Step 5: Management views delivered invoice in read-only ledger
+      const invText = await expectStatus(
+        "management",
+        "GET",
+        `/api/invoices?q=${encodeURIComponent(flowInvoice)}`,
+        200
+      );
+      const invJson = JSON.parse(invText);
+      const matchedInv = invJson.invoices?.find(
+        (x) => x.invoice === flowInvoice
+      );
+      assert(
+        matchedInv &&
+          matchedInv.status === "Approved" &&
+          matchedInv.bagRows?.some((r) => r.barcodeNo === flowBarcode),
+        `Management invoice lookup missing ${flowInvoice}: ${invText}`
+      );
+
+      console.log(
+        "[PASS] Factory Flow Order E2E (Packing -> QA Scan/Edit/Approve -> Dispatch Truck -> QA Gate Release -> Management Invoice) verified."
+      );
+    } finally {
+      await cleanupFlow();
+    }
 
     // 6. Disabling user immediately revokes existing session cookie and blocks new login
     const disableRes = await timedFetch(`${baseUrl}/api/users`, {

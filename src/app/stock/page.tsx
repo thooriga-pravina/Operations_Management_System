@@ -9,7 +9,7 @@ import {
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
 import { ROLE_META } from "@/lib/roles";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function StockContent({
   searchParams,
@@ -17,7 +17,8 @@ async function StockContent({
   searchParams: Promise<{ bucket?: string }>;
 }) {
   await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/stock");
+  if (restrictedView) return restrictedView;
   const resolvedSearch = await searchParams;
   const initialBucket = resolvedSearch.bucket?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);

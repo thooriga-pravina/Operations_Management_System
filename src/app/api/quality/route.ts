@@ -15,6 +15,7 @@ import {
   getBagAllocationMaps,
   getQualityWorkbenchSnapshot,
 } from "@/lib/quicklime-server";
+import { isValidYmd } from "@/lib/scan-request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -27,7 +28,7 @@ export async function GET() {
 }
 
 interface QualityPostBody {
-  decision?: "approve" | "reject";
+  decision?: "approve" | "reject" | "save_only";
   bagId?: string;
   batchId?: string;
   applyToBatch?: boolean;
@@ -36,6 +37,7 @@ interface QualityPostBody {
   location?: string;
   kiln?: string;
   silo?: string;
+  expiryDate?: string;
   bagRemarks?: string;
   qcDate?: string;
   qcBy?: string;
@@ -63,11 +65,15 @@ export async function POST(request: NextRequest) {
   if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as QualityPostBody;
-  const decision: "approve" | "reject" =
-    body.decision === "reject" ? "reject" : "approve";
+  const decision: "approve" | "reject" | "save_only" =
+    body.decision === "reject"
+      ? "reject"
+      : body.decision === "save_only"
+        ? "save_only"
+        : "approve";
   const bagId = body.bagId?.trim() ?? "";
   const batchId = body.batchId?.trim() ?? "";
-  const applyToBatch = Boolean(body.applyToBatch);
+  const applyToBatch = decision !== "save_only" && Boolean(body.applyToBatch);
   const qcDate = body.qcDate?.trim() ?? "";
   const qcBy = body.qcBy?.trim() ?? "";
   const qualityInput = body.quality?.trim() ?? "";
@@ -79,7 +85,14 @@ export async function POST(request: NextRequest) {
     String(body.qcPurity).trim() !== "";
   const parsedPurity = hasPurity ? Number(body.qcPurity) : null;
 
-  if (!qcDate || !qcBy) {
+  if (decision === "save_only") {
+    if (!bagId) {
+      return NextResponse.json(
+        { error: "Scan or select a specific bag before saving product changes." },
+        { status: 400 }
+      );
+    }
+  } else if (!qcDate || !qcBy) {
     return NextResponse.json(
       { error: "Enter QC Date and Quality Controller." },
       { status: 400 }
@@ -87,6 +100,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (
+    decision !== "save_only" &&
     parsedPurity !== null &&
     (!Number.isFinite(parsedPurity) || parsedPurity <= 0 || parsedPurity > 100)
   ) {
@@ -111,7 +125,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-  } else if (!qcRemarks) {
+  } else if (decision === "reject" && !qcRemarks) {
     return NextResponse.json(
       { error: "Enter rejection reason / lab remarks before rejecting." },
       { status: 400 }
@@ -184,6 +198,7 @@ export async function POST(request: NextRequest) {
     location: string;
     kiln: string;
     silo: string;
+    expiryDate: string;
     remarks: string;
   } | null = null;
 
@@ -198,12 +213,23 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    const nextExpiry =
+      typeof body.expiryDate === "string"
+        ? body.expiryDate.trim()
+        : primaryBag.expiryDate;
+    if (nextExpiry && !isValidYmd(nextExpiry)) {
+      return NextResponse.json(
+        { error: "Invalid expiry date format (expected YYYY-MM-DD)." },
+        { status: 400 }
+      );
+    }
     editedPrimarySpecs = {
       qty: nextQty,
       size: body.size?.trim() || primaryBag.size,
       location: body.location?.trim() || primaryBag.location,
       kiln: body.kiln?.trim() || primaryBag.kiln,
       silo: body.silo?.trim() || primaryBag.silo,
+      expiryDate: nextExpiry,
       remarks:
         typeof body.bagRemarks === "string"
           ? body.bagRemarks.trim()
@@ -223,6 +249,8 @@ export async function POST(request: NextRequest) {
       const effQty = isPrimary && editedPrimarySpecs ? editedPrimarySpecs.qty : b.qty;
       const effLocation =
         isPrimary && editedPrimarySpecs ? editedPrimarySpecs.location : b.location;
+      const effExpiry =
+        isPrimary && editedPrimarySpecs ? editedPrimarySpecs.expiryDate : b.expiryDate;
       const effRemarks =
         isPrimary && editedPrimarySpecs ? editedPrimarySpecs.remarks : b.remarks;
 
@@ -245,6 +273,50 @@ export async function POST(request: NextRequest) {
           1
         ).replace(/-[A-Z]\d{3}$/, "");
         nextPackingLot = suffixMatch ? `${base}-${suffixMatch[1]}` : b.packingLot;
+      }
+
+      if (decision === "save_only") {
+        let updatedLot = b.lot;
+        if (b.qualityApproved) {
+          updatedLot =
+            b.stockSource === "OPENING_STOCK"
+              ? makeOpeningStockLot(
+                  {
+                    kiln: effKiln,
+                    quality: b.quality,
+                    size: effSize,
+                    packedDate: b.packedDate,
+                  },
+                  b.openingGroupSequence || 1
+                )
+              : makeFinalLot({
+                  kiln: effKiln,
+                  quality: b.quality,
+                  size: effSize,
+                  silo: effSilo,
+                  packedDate: b.packedDate,
+                  shift: b.shift,
+                });
+        } else {
+          updatedLot = nextPackingLot;
+        }
+        latestLot = updatedLot;
+
+        await tx.bag.update({
+          where: { id: b.id },
+          data: {
+            qty: effQty,
+            size: effSize,
+            location: effLocation,
+            kiln: effKiln,
+            silo: effSilo,
+            expiryDate: effExpiry,
+            remarks: effRemarks,
+            packingLot: nextPackingLot,
+            lot: updatedLot,
+          },
+        });
+        continue;
       }
 
       const nextHistory = parseHistory(b.qcHistory);
@@ -301,6 +373,7 @@ export async function POST(request: NextRequest) {
             location: effLocation,
             kiln: effKiln,
             silo: effSilo,
+            expiryDate: effExpiry,
             remarks: effRemarks,
             packingLot: nextPackingLot,
             quality: qualityInput,
@@ -338,6 +411,7 @@ export async function POST(request: NextRequest) {
             location: effLocation,
             kiln: effKiln,
             silo: effSilo,
+            expiryDate: effExpiry,
             remarks: effRemarks,
             packingLot: nextPackingLot,
             lot: nextPackingLot,

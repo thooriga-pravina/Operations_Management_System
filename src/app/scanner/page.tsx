@@ -12,7 +12,7 @@ async function ScannerContent() {
           <div className="h-96 animate-pulse rounded-2xl bg-white p-6" />
         }
       >
-        <ScannerClient />
+        <ScannerClient userRole={user.role} />
       </Suspense>
     </AppShell>
   );

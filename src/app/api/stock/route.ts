@@ -1,23 +1,21 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser, requireApiRoles } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { QC_REJECTED_LABEL, shelfStatusAsOf } from "@/lib/quicklime";
 import {
   getBagAllocationMaps,
   getMasterSnapshot,
 } from "@/lib/quicklime-server";
-import { TRANSFER_WRITE_ROLES } from "@/lib/roles";
+import { OVERVIEW_READ_ROLES, TRANSFER_WRITE_ROLES } from "@/lib/roles";
 import { isValidYmd } from "@/lib/scan-request-meta";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(OVERVIEW_READ_ROLES, "view Live Stock");
+  if ("response" in guard) return guard.response;
 
   const q = request.nextUrl.searchParams.get("q")?.trim().toLowerCase() ?? "";
   const statusFilter = request.nextUrl.searchParams.get("status")?.trim() ?? "";
@@ -86,9 +84,8 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   await ensureSeeded();
-  const allowedRoles = Array.from(new Set([...TRANSFER_WRITE_ROLES, "qc"]));
   const guard = await requireApiRoles(
-    allowedRoles as typeof TRANSFER_WRITE_ROLES,
+    TRANSFER_WRITE_ROLES,
     "update bag expiry date or location"
   );
   if ("response" in guard) return guard.response;

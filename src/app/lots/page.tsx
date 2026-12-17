@@ -10,11 +10,12 @@ import {
   shelfStatusAsOf,
 } from "@/lib/quicklime";
 import { getMasterSnapshot } from "@/lib/quicklime-server";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 async function LotsContent() {
   await connection();
-  const user = await requireServerUser();
+  const { user, restrictedView } = await requirePageAccess("/lots");
+  if (restrictedView) return restrictedView;
   const today = new Date().toISOString().slice(0, 10);
   const currentMonth = today.slice(0, 7);
   const from = `${currentMonth}-01`;

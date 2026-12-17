@@ -10,6 +10,13 @@ export const USER_ROLES = [
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const ALL_ROLES: readonly UserRole[] = USER_ROLES;
+export const OVERVIEW_READ_ROLES: readonly UserRole[] = [
+  "admin",
+  "packing",
+  "dispatch",
+  "management",
+  "staff",
+];
 export const ADMIN_ONLY_ROLES: readonly UserRole[] = ["admin"];
 export const PACKING_WRITE_ROLES: readonly UserRole[] = [
   "admin",
@@ -37,13 +44,11 @@ export const TRANSFER_WRITE_ROLES: readonly UserRole[] = [
 export const RETURNS_WRITE_ROLES: readonly UserRole[] = [
   "admin",
   "dispatch",
-  "qc",
   "staff",
 ];
 export const RETURNS_READ_ROLES: readonly UserRole[] = [
   "admin",
   "dispatch",
-  "qc",
   "management",
   "staff",
 ];
@@ -77,7 +82,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     label: "Lab QC Dept",
     shortLabel: "Lab QC",
     description:
-      "Bag Lab QC approval/rejection, Gate Dispatch QC approval, Customer Return Re-QC, Scanner, and Scan Logs.",
+      "Scan & edit bag product values, Lab QC approval/rejection, and Gate Dispatch QC release.",
     homePath: "/quality",
     readOnly: false,
   },
@@ -131,7 +136,7 @@ export const ROUTE_ACCESS_RULES: Array<{
   title: string;
   roles: readonly UserRole[];
 }> = [
-  { prefix: "/dashboard", title: "Overview Dashboard", roles: ALL_ROLES },
+  { prefix: "/dashboard", title: "Overview Dashboard", roles: OVERVIEW_READ_ROLES },
   { prefix: "/barcodes", title: "QR & Barcode Studio", roles: PACKING_WRITE_ROLES },
   { prefix: "/packing", title: "Bulk Packing", roles: PACKING_WRITE_ROLES },
   { prefix: "/opening-stock", title: "Opening Stock Migration", roles: PACKING_WRITE_ROLES },
@@ -142,11 +147,11 @@ export const ROUTE_ACCESS_RULES: Array<{
   { prefix: "/dispatch", title: "Truck Dispatch", roles: DISPATCH_WRITE_ROLES },
   { prefix: "/invoices", title: "Invoice Traceability", roles: DISPATCH_READ_ROLES },
   { prefix: "/returns", title: "Customer Returns", roles: RETURNS_READ_ROLES },
-  { prefix: "/stock", title: "Live Stock & Shelf Life", roles: ALL_ROLES },
+  { prefix: "/stock", title: "Live Stock & Shelf Life", roles: OVERVIEW_READ_ROLES },
   { prefix: "/transfer", title: "Stock Transfers", roles: TRANSFER_WRITE_ROLES },
-  { prefix: "/lots", title: "Lot Summary", roles: ALL_ROLES },
+  { prefix: "/lots", title: "Lot Summary", roles: OVERVIEW_READ_ROLES },
   { prefix: "/scanner", title: "Dual Scanner", roles: ALL_ROLES },
-  { prefix: "/logs", title: "Scan Activity Logs", roles: ALL_ROLES },
+  { prefix: "/logs", title: "Scan Activity Logs", roles: OVERVIEW_READ_ROLES },
   { prefix: "/settings", title: "Masters & Team Setup", roles: ADMIN_ONLY_ROLES },
 ];
 

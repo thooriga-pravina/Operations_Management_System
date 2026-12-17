@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { requireApiRoles } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { OVERVIEW_READ_ROLES } from "@/lib/roles";
 import {
   isApprovedQc,
   isRejectedQc,
@@ -13,10 +14,8 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET(request: NextRequest) {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(OVERVIEW_READ_ROLES, "view Lot Summary");
+  if ("response" in guard) return guard.response;
 
   const today = new Date().toISOString().slice(0, 10);
   const mode =

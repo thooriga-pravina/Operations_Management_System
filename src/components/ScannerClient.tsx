@@ -106,7 +106,7 @@ export interface TraceableBag {
   totalScans: number;
 }
 
-export function ScannerClient() {
+export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || "";
 
@@ -498,14 +498,16 @@ export function ScannerClient() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                  {!bag.qualityApproved &&
+                  {(userRole === "qc" ||
+                    userRole === "admin" ||
+                    !bag.qualityApproved) &&
                     bag.allocationStatus !== "DISPATCHED" && (
                       <Link
                         href={`/quality?code=${encodeURIComponent(bag.barcodeNo)}`}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
                       >
                         <FlaskConical className="h-3.5 w-3.5" />
-                        Lab QC Inspect
+                        {userRole === "qc" ? "QA Check & Edit" : "Lab QC Inspect"}
                       </Link>
                     )}
                   <button

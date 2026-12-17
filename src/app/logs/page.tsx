@@ -4,7 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { LogsClient } from "@/components/LogsClient";
 import { queryScanLogs } from "@/lib/scan-logs-server";
 import { PLANT_TZ_OFFSET_MINUTES } from "@/lib/scan-request-meta";
-import { requireServerUser } from "@/lib/server-guard";
+import { requirePageAccess } from "@/lib/server-guard";
 
 function firstParam(
   val: string | string[] | undefined
@@ -18,10 +18,12 @@ async function LogsContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const [user, resolved] = await Promise.all([
-    requireServerUser(),
+  const [access, resolved] = await Promise.all([
+    requirePageAccess("/logs"),
     searchParams,
   ]);
+  if (access.restrictedView) return access.restrictedView;
+  const user = access.user;
 
   const data = await queryScanLogs({
     bag: firstParam(resolved.bag),
