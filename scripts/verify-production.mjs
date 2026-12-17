@@ -650,6 +650,17 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
         res.status === 200 && text.includes(marker),
         `Role=${roleKey} GET ${path} expected marker "${marker}" (status=${res.status})`
       );
+      return text;
+    };
+
+    const expectPageLacksMarker = async (roleKey, path, marker) => {
+      const { res, text } = await timedFetch(`${baseUrl}${path}`, {
+        headers: { Cookie: cookiesByRole[roleKey].cookie },
+      });
+      assert(
+        res.status === 200 && !text.includes(marker),
+        `Role=${roleKey} GET ${path} should NOT contain "${marker}"`
+      );
     };
 
     // 2. Packing role: allowed on packing/barcodes/stock, blocked 403 on QC/dispatch/admin
@@ -665,6 +676,7 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     });
     await expectPageMarker("packing", "/quality", "Department Access Restricted");
     await expectPageMarker("packing", "/settings", "Department Access Restricted");
+    await expectPageLacksMarker("packing", "/packing", "Full ERP");
 
     // 3. QA Checking (qc) role: allowed ONLY on quality, dispatch-qc, scanner; blocked 403 on dashboard/stock/lots/logs/returns/packing/barcodes/orders/dispatch/transfers/settings
     await expectStatus("qc", "GET", "/api/quality", 200);
@@ -683,6 +695,7 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectStatus("qc", "POST", "/api/transfers", 403, {});
     await expectStatus("qc", "GET", "/api/users", 403);
     await expectPageMarker("qc", "/quality", "QA Checking Mode");
+    await expectPageLacksMarker("qc", "/quality", "Full ERP");
     await expectPageMarker("qc", "/dashboard", "Department Access Restricted");
     await expectPageMarker("qc", "/stock", "Department Access Restricted");
     await expectPageMarker("qc", "/lots", "Department Access Restricted");
@@ -700,6 +713,7 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectStatus("dispatch", "POST", "/api/packing", 403, {});
     await expectStatus("dispatch", "GET", "/api/users", 403);
     await expectPageMarker("dispatch", "/dispatch-qc", "Department Access Restricted");
+    await expectPageLacksMarker("dispatch", "/dispatch", "Full ERP");
 
     // 5. Management role: read-only on dashboard/orders/invoices/stock/logs, blocked 403 on ALL writes
     await expectStatus("management", "GET", "/api/dashboard", 200);
@@ -714,6 +728,7 @@ async function verifyDepartmentRolesAndPermissions(baseUrl, adminCookie) {
     await expectStatus("management", "POST", "/api/transfers", 403, {});
     await expectPageMarker("management", "/orders", "Read-Only Management View");
     await expectPageMarker("management", "/settings", "Department Access Restricted");
+    await expectPageLacksMarker("management", "/invoices", "Full ERP");
 
     // 5b. Full Multi-Role Factory Flow Order: Packing -> QA Scan & Edit/Approve -> Dispatch Truck -> QA Gate Release -> Management Invoice Trace
     const flowBarcode = "Z9995";

@@ -285,9 +285,13 @@ function SidebarContent({
   })).filter((group) => group.items.length > 0);
   const showSettingsNav = canAccessRoute(normalizedRole, "/settings");
   const showLogsNav = canAccessRoute(normalizedRole, "/logs");
-  const showModeSwitcher = normalizedRole !== "qc";
+  const showModeSwitcher = normalizedRole === "admin";
   const effectiveMode: UiMode = showModeSwitcher ? uiMode : "simple";
   const homeHref = getRoleHomePath(normalizedRole);
+  const roleBannerText =
+    normalizedRole === "qc"
+      ? "QA Checking Mode"
+      : ROLE_META[normalizedRole].label;
 
   return (
     <div className="flex h-full flex-col border-r border-zinc-200/85 bg-white">
@@ -337,7 +341,7 @@ function SidebarContent({
       ) : (
         <div className="px-3 pt-3">
           <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
-            QA Checking Mode
+            {roleBannerText}
           </div>
         </div>
       )}
@@ -527,6 +531,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const normalizedRole = normalizeUserRole(user.role);
   const roleMeta = ROLE_META[normalizedRole];
   const canUseQrStudio = canAccessRoute(normalizedRole, "/barcodes");
+  const showModeSwitcher = normalizedRole === "admin";
   const simpleNavItems = getSimpleNavForRole(normalizedRole);
   const mobileBarItems = simpleNavItems
     .filter((item) => item.href !== "/scanner")
@@ -544,7 +549,8 @@ export function AppShell({ user, children }: AppShellProps) {
     ? activeHub.tabs.filter(
         (t) =>
           canAccessRoute(normalizedRole, t.href) &&
-          (uiMode === "full" ||
+          (!showModeSwitcher ||
+            uiMode === "full" ||
             t.simple ||
             pathname === t.href ||
             pathname.startsWith(`${t.href}/`))
