@@ -13,10 +13,12 @@ import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiRoles(
+    ADMIN_ONLY_ROLES,
+    "read master configuration"
+  );
+  if ("response" in guard) return guard.response;
+
   const master = await getMasterSnapshot();
   return NextResponse.json({ master });
 }

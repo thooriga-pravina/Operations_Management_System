@@ -77,15 +77,15 @@ export interface MasterSnapshot {
 export async function getMasterSnapshot(): Promise<MasterSnapshot> {
   await ensureSeeded();
 
-  const [cfg, team, transporters, publicImages] = await Promise.all([
-    prisma.masterConfig.findUnique({ where: { id: "default" } }),
-    prisma.teamMember.findMany({ orderBy: { name: "asc" } }),
-    prisma.transporter.findMany({ orderBy: { name: "asc" } }),
-    prisma.publicImage.findMany({
-      orderBy: [{ isBuiltIn: "desc" }, { createdAt: "desc" }],
-      select: { id: true, label: true, mimeType: true, isBuiltIn: true },
-    }),
-  ]);
+  const cfg = await prisma.masterConfig.findUnique({ where: { id: "default" } });
+  const team = await prisma.teamMember.findMany({ orderBy: { name: "asc" } });
+  const transporters = await prisma.transporter.findMany({
+    orderBy: { name: "asc" },
+  });
+  const publicImages = await prisma.publicImage.findMany({
+    orderBy: [{ isBuiltIn: "desc" }, { createdAt: "desc" }],
+    select: { id: true, label: true, mimeType: true, isBuiltIn: true },
+  });
 
   return {
     kilns: parseJsonStringArray(cfg?.kilns ?? "", DEFAULT_MASTER_LISTS.kilns),
@@ -426,58 +426,50 @@ export async function computeDashboardSnapshot(
   const since24hMs = Date.now() - 24 * 60 * 60 * 1000;
   const since24h = new Date(since24hMs);
 
-  const [
-    master,
-    bags,
-    pos,
-    dispatches,
-    returns,
-    scanRoleCounts,
-    scans24h,
-    recentRawLogs,
-    users,
-  ] = await Promise.all([
-    getMasterSnapshot(),
-    prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
-    prisma.purchaseOrder.findMany({
-      include: {
-        customer: true,
-        revisions: { orderBy: { revisionNo: "asc" } },
-      },
-      orderBy: { poDate: "desc" },
-    }),
-    prisma.dispatchBatch.findMany({
-      include: { items: true },
-    }),
-    prisma.customerReturn.findMany({
-      where: { status: { in: ["DIVERTED", "UNLOADED"] } },
-    }),
-    prisma.scanLog.groupBy({
-      by: ["viewerRole"],
-      _count: { _all: true },
-    }),
-    prisma.scanLog.count({ where: { scannedAt: { gte: since24h } } }),
-    prisma.scanLog.findMany({
-      orderBy: { scannedAt: "desc" },
-      take: 250,
-      select: {
-        id: true,
-        barcodeNo: true,
-        codeType: true,
-        viewerRole: true,
-        servedMode: true,
-        userId: true,
-        servedImageId: true,
-        ipHash: true,
-        userAgent: true,
-        geoCity: true,
-        geoRegion: true,
-        geoCountry: true,
-        scannedAt: true,
-      },
-    }),
-    prisma.user.findMany({ select: { id: true, name: true } }),
-  ]);
+  const master = await getMasterSnapshot();
+  const bags = await prisma.bag.findMany({ orderBy: { packedDate: "asc" } });
+  const pos = await prisma.purchaseOrder.findMany({
+    include: {
+      customer: true,
+      revisions: { orderBy: { revisionNo: "asc" } },
+    },
+    orderBy: { poDate: "desc" },
+  });
+  const dispatches = await prisma.dispatchBatch.findMany({
+    include: { items: true },
+  });
+  const returns = await prisma.customerReturn.findMany({
+    where: { status: { in: ["DIVERTED", "UNLOADED"] } },
+  });
+  const scanRoleCounts = await prisma.scanLog.groupBy({
+    by: ["viewerRole"],
+    _count: { _all: true },
+  });
+  const scans24h = await prisma.scanLog.count({
+    where: { scannedAt: { gte: since24h } },
+  });
+  const recentRawLogs = await prisma.scanLog.findMany({
+    orderBy: { scannedAt: "desc" },
+    take: 250,
+    select: {
+      id: true,
+      barcodeNo: true,
+      codeType: true,
+      viewerRole: true,
+      servedMode: true,
+      userId: true,
+      servedImageId: true,
+      ipHash: true,
+      userAgent: true,
+      geoCity: true,
+      geoRegion: true,
+      geoCountry: true,
+      scannedAt: true,
+    },
+  });
+  const users = await prisma.user.findMany({
+    select: { id: true, name: true },
+  });
 
   const rules: ShelfRules = {
     shelfLife: master.shelfLife,

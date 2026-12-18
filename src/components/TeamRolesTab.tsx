@@ -28,6 +28,15 @@ export interface TeamUserAccount {
   scansCount: number;
 }
 
+const ROLE_PERMISSION_SUMMARY: Record<UserRole, string[]> = {
+  admin: ["All modules", "Full ERP", "System settings"],
+  packing: ["QR Studio", "Packing", "Stock & transfers"],
+  qc: ["Lab QC", "Bag edits", "Gate dispatch QC"],
+  dispatch: ["Customer POs", "Dispatch", "Invoices & returns"],
+  management: ["Overview", "Stock", "POs & invoices"],
+  staff: ["Operations", "Scanner", "Scan logs"],
+};
+
 export function TeamRolesTab({
   initialUsers,
   currentUserId,
@@ -45,6 +54,9 @@ export function TeamRolesTab({
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("packing");
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled">("all");
 
   const [resetId, setResetId] = useState<string | null>(null);
   const [resetPwd, setResetPwd] = useState("");
@@ -122,20 +134,60 @@ export function TeamRolesTab({
     onNotice(`Deleted account ${u.email}.`);
   }
 
+  async function handleRoleChange(u: TeamUserAccount, nextRole: UserRole) {
+    if (
+      nextRole === "admin" &&
+      u.role !== "admin" &&
+      !window.confirm(
+        `Assign Plant Admin to ${u.email}? This grants Full ERP and system configuration access.`
+      )
+    ) {
+      return;
+    }
+    await handleUpdateUser(
+      u.id,
+      { role: nextRole },
+      `Updated ${u.name} to ${getRoleLabel(nextRole)}.`
+    );
+  }
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredUsers = users.filter((u) => {
+    const matchesSearch =
+      !normalizedSearch ||
+      u.name.toLowerCase().includes(normalizedSearch) ||
+      u.email.toLowerCase().includes(normalizedSearch);
+    const matchesRole = roleFilter === "all" || u.role === roleFilter;
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "active" ? u.active : !u.active);
+    return matchesSearch && matchesRole && matchesStatus;
+  });
+
   return (
     <div className="space-y-6">
       <SurfaceCard
-        title="Department Roles Overview"
-        subtitle="Each team login sees only its assigned floor stations and APIs enforce strict department boundaries"
+        title="Role Templates"
+        subtitle="Select a template to preview access and use it when creating an account"
+        action={
+          <StatusBadge tone="teal">Full ERP is Admin only</StatusBadge>
+        }
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(["admin", "packing", "qc", "dispatch", "management"] as const).map(
-            (key) => {
+        <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {USER_ROLES.map((key) => {
               const meta = ROLE_META[key];
+              const selected = role === key;
               return (
-                <div
+                <button
                   key={key}
-                  className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3"
+                  type="button"
+                  onClick={() => setRole(key)}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    selected
+                      ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
+                      : "border-zinc-200 bg-white hover:border-zinc-300"
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-zinc-950">
@@ -150,22 +202,72 @@ export function TeamRolesTab({
                             : "emerald"
                       }
                     >
-                      {meta.readOnly ? "Read-Only" : meta.homePath}
+                      {key === "admin"
+                        ? "Full ERP"
+                        : meta.readOnly
+                          ? "Read-only"
+                          : "Department"}
                     </StatusBadge>
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-600">
+                  <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
                     {meta.description}
                   </p>
-                </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {ROLE_PERMISSION_SUMMARY[key].map((permission) => (
+                      <span
+                        key={permission}
+                        className="rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-600"
+                      >
+                        {permission}
+                      </span>
+                    ))}
+                  </div>
+                </button>
               );
-            }
-          )}
+            })}
+          </div>
+
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+              Permission Preview
+            </div>
+            <div className="mt-2 text-sm font-bold text-zinc-950">
+              {ROLE_META[role].label}
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
+              {ROLE_META[role].description}
+            </p>
+            <div className="mt-3 space-y-2">
+              {ROLE_PERMISSION_SUMMARY[role].map((permission) => (
+                <div
+                  key={permission}
+                  className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"
+                >
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-teal-100 text-[10px] text-teal-800">
+                    ✓
+                  </span>
+                  {permission}
+                </div>
+              ))}
+            </div>
+            <div
+              className={`mt-4 rounded-lg border p-3 text-[11px] leading-relaxed ${
+                role === "admin"
+                  ? "border-amber-200 bg-amber-50 text-amber-900"
+                  : "border-teal-200 bg-teal-50 text-teal-900"
+              }`}
+            >
+              {role === "admin"
+                ? "This role can switch between Simple Mode and Full ERP."
+                : "Full ERP is unavailable. This role uses Simple Mode only."}
+            </div>
+          </div>
         </div>
       </SurfaceCard>
 
       <SurfaceCard
-        title="Create Department Login"
-        subtitle="Create dedicated credentials for Packing, Lab QC, Dispatch, or Management supervisors"
+        title="Create Role Account"
+        subtitle="Create credentials using the selected role template and its permission preview"
       >
         <form
           onSubmit={handleCreateUser}
@@ -206,7 +308,7 @@ export function TeamRolesTab({
             />
           </div>
           <div>
-            <label className={ui.label}>Department Role *</label>
+            <label className={ui.label}>Role Template *</label>
             <select
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
@@ -219,11 +321,24 @@ export function TeamRolesTab({
               ))}
             </select>
           </div>
-          <div className="flex items-end">
+          <div className="sm:col-span-2 lg:col-span-5">
+            <div
+              className={`rounded-lg border px-3 py-2 text-[11px] ${
+                role === "admin"
+                  ? "border-amber-200 bg-amber-50 text-amber-900"
+                  : "border-teal-200 bg-teal-50 text-teal-900"
+              }`}
+            >
+              {role === "admin"
+                ? "Admin access: this account can use Full ERP and configure system settings."
+                : `${ROLE_META[role].label}: Full ERP remains unavailable for this account.`}
+            </div>
+          </div>
+          <div className="flex items-end sm:col-span-2 lg:col-span-5">
             <button
               type="submit"
               disabled={saving}
-              className={`${ui.btnTeal} w-full`}
+              className={`${ui.btnTeal} w-full sm:w-auto`}
             >
               <UserPlus className="h-3.5 w-3.5" />
               {saving ? "Creating..." : "Create Account"}
@@ -233,11 +348,54 @@ export function TeamRolesTab({
       </SurfaceCard>
 
       <SurfaceCard
-        title={`Team Logins (${users.length})`}
-        subtitle="Reassign department roles, reset passwords, or disable access immediately (sessions revoke automatically)"
+        title={`Account Management (${filteredUsers.length} of ${users.length})`}
+        subtitle="Search accounts, filter by role or status, and manage access"
       >
+        <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name or work email"
+            className={ui.input}
+          />
+          <select
+            value={roleFilter}
+            onChange={(e) =>
+              setRoleFilter(e.target.value as "all" | UserRole)
+            }
+            className={ui.select}
+          >
+            <option value="all">All roles</option>
+            {USER_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_META[r].label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(
+                e.target.value as "all" | "active" | "disabled"
+              )
+            }
+            className={ui.select}
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+          </select>
+        </div>
+
+        {filteredUsers.length === 0 && (
+          <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-8 text-center text-xs text-zinc-500">
+            No accounts match the current search and filters.
+          </div>
+        )}
+
         <div className="space-y-2.5 md:hidden">
-          {users.map((u) => {
+          {filteredUsers.map((u) => {
             const isSelf = u.id === currentUserId;
             return (
               <div
@@ -264,11 +422,7 @@ export function TeamRolesTab({
                     disabled={isSelf}
                     value={u.role}
                     onChange={(e) =>
-                      void handleUpdateUser(
-                        u.id,
-                        { role: e.target.value as UserRole },
-                        `Updated ${u.name} to ${getRoleLabel(e.target.value)}.`
-                      )
+                      void handleRoleChange(u, e.target.value as UserRole)
                     }
                     className={ui.select}
                   >
@@ -364,14 +518,14 @@ export function TeamRolesTab({
             <thead className={ui.thead}>
               <tr>
                 <th className={ui.th}>User</th>
-                <th className={ui.th}>Department Role</th>
+                <th className={ui.th}>Role Template</th>
                 <th className={ui.th}>Status</th>
                 <th className={ui.th}>Activity</th>
                 <th className={ui.th}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {filteredUsers.map((u) => {
                 const isSelf = u.id === currentUserId;
                 return (
                   <tr key={u.id} className={ui.tr}>
@@ -391,11 +545,7 @@ export function TeamRolesTab({
                         aria-label={`Department role for ${u.email}`}
                         value={u.role}
                         onChange={(e) =>
-                          void handleUpdateUser(
-                            u.id,
-                            { role: e.target.value as UserRole },
-                            `Updated ${u.name} to ${getRoleLabel(e.target.value)}.`
-                          )
+                          void handleRoleChange(u, e.target.value as UserRole)
                         }
                         className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-900 outline-none focus:border-teal-600 disabled:bg-zinc-100 disabled:text-zinc-500"
                       >
