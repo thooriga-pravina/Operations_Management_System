@@ -489,6 +489,24 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
 
           {bag ? (
             <div className="min-w-0 space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6">
+              <div
+                role="status"
+                aria-live="polite"
+                className="fixed inset-x-3 bottom-20 z-50 flex items-start gap-3 rounded-2xl border border-emerald-300 bg-emerald-600 px-4 py-3 text-white shadow-xl sm:hidden"
+              >
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-white" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">
+                    {detectedType === "barcode"
+                      ? "Barcode Scanned Successfully."
+                      : "QR Code Scanned Successfully."}
+                  </p>
+                  <p className="mt-0.5 text-xs text-emerald-50">
+                    Decoded code: <span className="font-mono font-bold">{bag.barcodeNo}</span>
+                  </p>
+                </div>
+              </div>
+
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-emerald-900">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
                 <div className="min-w-0">
