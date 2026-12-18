@@ -248,13 +248,13 @@ export function shelfStatusAsOf(
   const cleanedExpiry = (explicitExpiryDate || "").trim();
   const hasExplicit = /^\d{4}-\d{2}-\d{2}$/.test(cleanedExpiry);
   const end = hasExplicit
-    ? new Date(`${cleanedExpiry}T00:00:00`)
-    : new Date(`${packedDate}T00:00:00`);
+    ? new Date(`${cleanedExpiry}T00:00:00.000Z`)
+    : new Date(`${packedDate}T00:00:00.000Z`);
   if (!hasExplicit) {
-    end.setDate(end.getDate() + Number(rules.shelfLife || 45));
+    end.setUTCDate(end.getUTCDate() + Number(rules.shelfLife || 45));
   }
-  const ref = new Date(`${refDateStr}T00:00:00`);
-  const days = Math.ceil((end.getTime() - ref.getTime()) / 86400000);
+  const ref = new Date(`${refDateStr}T00:00:00.000Z`);
+  const days = Math.round((end.getTime() - ref.getTime()) / 86400000);
   const endDate = Number.isNaN(end.getTime())
     ? ""
     : end.toISOString().slice(0, 10);
