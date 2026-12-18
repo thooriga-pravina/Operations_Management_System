@@ -112,6 +112,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
+  const resolveRequestRef = useRef(0);
   const lastScannedRef = useRef<{ code: string; at: number }>({
     code: "",
     at: 0,
@@ -144,6 +145,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
     const trimmed = rawCode.trim();
     if (!trimmed) return;
 
+    const requestId = ++resolveRequestRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -157,6 +159,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         bag?: TraceableBag;
         error?: string;
       };
+      if (requestId !== resolveRequestRef.current) return;
       if (!res.ok || !data.bag) {
         setError(data.error || "Code not recognized.");
         return;
@@ -164,17 +167,21 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
       setDetectedType(data.detectedType ?? null);
       setBag(data.bag);
     } catch {
-      setError("Network error resolving code.");
+      if (requestId === resolveRequestRef.current) {
+        setError("Network error resolving code.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === resolveRequestRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     const trimmed = initialCode.trim();
     if (!trimmed) return;
-    let cancelled = false;
 
+    const requestId = ++resolveRequestRef.current;
     fetch("/api/scan/resolve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -189,7 +196,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         },
       }))
       .then(({ ok, data }) => {
-        if (cancelled) return;
+        if (requestId !== resolveRequestRef.current) return;
         if (!ok || !data.bag) {
           setError(data.error || "Code not recognized.");
           return;
@@ -198,13 +205,15 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         setBag(data.bag);
       })
       .catch(() => {
-        if (!cancelled) setError("Network error resolving code.");
+        if (requestId === resolveRequestRef.current) {
+          setError("Network error resolving code.");
+        }
       });
 
     return () => {
-      cancelled = true;
+      resolveRequestRef.current += 1;
     };
-  }, [initialCode]);
+  }, [initialCode, resolveCode]);
 
   const stopCamera = useCallback(() => {
     controlsRef.current?.stop();
@@ -320,9 +329,9 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
         {/* Left: Capture Deck */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 text-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3.5 py-2.5 sm:px-4 sm:py-3">
               <div className="flex items-center gap-2 text-xs font-semibold">
@@ -471,7 +480,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         </div>
 
         {/* Right: Structured Traceability Passport */}
-        <div className="lg:col-span-7">
+        <div className="min-w-0 lg:col-span-7">
           {error && (
             <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
               {error}
@@ -479,7 +488,25 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
           )}
 
           {bag ? (
-            <div className="space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6">
+            <div className="min-w-0 space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6">
+              <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-emerald-900">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">
+                    {detectedType === "barcode"
+                      ? "Barcode Scanned Successfully."
+                      : "QR Code Scanned Successfully."}
+                  </p>
+                  <p className="mt-0.5 text-xs text-emerald-800">
+                    The decoded code is{" "}
+                    <span className="font-mono font-bold text-emerald-950">
+                      {bag.barcodeNo}
+                    </span>
+                    .
+                  </p>
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                 <div className="flex items-center gap-3">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
@@ -504,7 +531,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
                     bag.allocationStatus !== "DISPATCHED" && (
                       <Link
                         href={`/quality?code=${encodeURIComponent(bag.barcodeNo)}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 sm:w-auto sm:py-1.5"
                       >
                         <FlaskConical className="h-3.5 w-3.5" />
                         {userRole === "qc" ? "QA Check & Edit" : "Lab QC Inspect"}
