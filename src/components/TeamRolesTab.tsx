@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import {
+  Eye,
+  EyeOff,
   KeyRound,
   ShieldCheck,
   Trash2,
@@ -52,6 +54,7 @@ export function TeamRolesTab({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>("packing");
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
@@ -84,6 +87,7 @@ export function TeamRolesTab({
       setName("");
       setEmail("");
       setPassword("");
+      setShowPassword(false);
       onNotice(
         `Created ${getRoleLabel(data.user.role)} login for ${data.user.email}.`
       );
@@ -167,181 +171,234 @@ export function TeamRolesTab({
   return (
     <div className="space-y-6">
       <SurfaceCard
-        title="Role Templates"
-        subtitle="Select a template to preview access and use it when creating an account"
+        title="New Role Account"
+        subtitle="Enter login details, then choose the exact role template this account should receive"
         action={
           <StatusBadge tone="teal">Full ERP is Admin only</StatusBadge>
         }
       >
-        <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {USER_ROLES.map((key) => {
-              const meta = ROLE_META[key];
-              const selected = role === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setRole(key)}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    selected
-                      ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
-                      : "border-zinc-200 bg-white hover:border-zinc-300"
+        <form onSubmit={handleCreateUser}>
+          <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="space-y-4 lg:border-r lg:border-zinc-200 lg:pr-5">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                Account Details
+              </div>
+              <div>
+                <label className={ui.label}>Employee Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Suresh QC"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={ui.input}
+                />
+              </div>
+              <div>
+                <label className={ui.label}>Work Email *</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="qc@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={ui.input}
+                />
+              </div>
+              <div>
+                <label className={ui.label}>Temporary Password *</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={`${ui.input} pr-20`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-3 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 text-[10px] font-bold text-teal-700"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <p className="mt-1 text-[10px] text-zinc-500">
+                  Minimum 8 characters. The user should change it after first login.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                    Account Summary
+                  </span>
+                  <span className="text-[10px] font-bold text-teal-700">Ready</span>
+                </div>
+                <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-3">
+                  <div>
+                    <span className="text-zinc-500">Employee</span>
+                    <div className="font-semibold text-zinc-900">{name || "Not entered"}</div>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">Email</span>
+                    <div className="truncate font-semibold text-zinc-900">
+                      {email || "Not entered"}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-zinc-500">Role</span>
+                    <div className="font-semibold text-zinc-900">
+                      {ROLE_META[role].label}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                Choose a Role Template
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {USER_ROLES.map((key) => {
+                  const meta = ROLE_META[key];
+                  const selected = role === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setRole(key)}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        selected
+                          ? "border-teal-600 bg-teal-50 ring-1 ring-teal-600"
+                          : "border-zinc-200 bg-white hover:border-zinc-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-zinc-950">
+                          {meta.label}
+                        </span>
+                        <StatusBadge
+                          tone={
+                            key === "admin"
+                              ? "teal"
+                              : meta.readOnly
+                                ? "amber"
+                                : "emerald"
+                          }
+                        >
+                          {key === "admin"
+                            ? "Full ERP"
+                            : meta.readOnly
+                              ? "Read-only"
+                              : "Department"}
+                        </StatusBadge>
+                      </div>
+                      <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
+                        {meta.description}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {ROLE_PERMISSION_SUMMARY[key].map((permission) => (
+                          <span
+                            key={permission}
+                            className="rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-600"
+                          >
+                            {permission}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-bold text-zinc-950">
+                      {ROLE_META[role].label} Permissions
+                    </div>
+                    <div className="text-[10px] text-zinc-500">
+                      Selected role template
+                    </div>
+                  </div>
+                  <StatusBadge
+                    tone={role === "admin" ? "teal" : ROLE_META[role].readOnly ? "amber" : "emerald"}
+                  >
+                    {role === "admin"
+                      ? "Full ERP"
+                      : ROLE_META[role].readOnly
+                        ? "Read-only"
+                        : "Department"}
+                  </StatusBadge>
+                </div>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {ROLE_PERMISSION_SUMMARY[role].map((permission) => (
+                    <div
+                      key={permission}
+                      className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"
+                    >
+                      <span className="grid h-4 w-4 place-items-center rounded-full bg-teal-100 text-[10px] text-teal-800">
+                        ✓
+                      </span>
+                      {permission}
+                    </div>
+                  ))}
+                </div>
+                <div
+                  className={`mt-3 rounded-lg border p-3 text-[11px] leading-relaxed ${
+                    role === "admin"
+                      ? "border-amber-200 bg-amber-50 text-amber-900"
+                      : "border-teal-200 bg-teal-50 text-teal-900"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-zinc-950">
-                      {meta.label}
-                    </span>
-                    <StatusBadge
-                      tone={
-                        key === "admin"
-                          ? "teal"
-                          : meta.readOnly
-                            ? "amber"
-                            : "emerald"
-                      }
-                    >
-                      {key === "admin"
-                        ? "Full ERP"
-                        : meta.readOnly
-                          ? "Read-only"
-                          : "Department"}
-                    </StatusBadge>
-                  </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
-                    {meta.description}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {ROLE_PERMISSION_SUMMARY[key].map((permission) => (
-                      <span
-                        key={permission}
-                        className="rounded-md border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-600"
-                      >
-                        {permission}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-              Permission Preview
-            </div>
-            <div className="mt-2 text-sm font-bold text-zinc-950">
-              {ROLE_META[role].label}
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-600">
-              {ROLE_META[role].description}
-            </p>
-            <div className="mt-3 space-y-2">
-              {ROLE_PERMISSION_SUMMARY[role].map((permission) => (
-                <div
-                  key={permission}
-                  className="flex items-center gap-2 text-[11px] font-medium text-zinc-700"
-                >
-                  <span className="grid h-4 w-4 place-items-center rounded-full bg-teal-100 text-[10px] text-teal-800">
-                    ✓
-                  </span>
-                  {permission}
+                  {role === "admin" ? (
+                    <>
+                      <strong>Full ERP access</strong>
+                      <br />
+                      This account can switch between Simple Mode and Full ERP, and configure system settings.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Simple Mode only</strong>
+                      <br />
+                      Full ERP is unavailable. This account uses the assigned department stations only.
+                    </>
+                  )}
                 </div>
-              ))}
-            </div>
-            <div
-              className={`mt-4 rounded-lg border p-3 text-[11px] leading-relaxed ${
-                role === "admin"
-                  ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : "border-teal-200 bg-teal-50 text-teal-900"
-              }`}
-            >
-              {role === "admin"
-                ? "This role can switch between Simple Mode and Full ERP."
-                : "Full ERP is unavailable. This role uses Simple Mode only."}
+              </div>
             </div>
           </div>
-        </div>
-      </SurfaceCard>
 
-      <SurfaceCard
-        title="Create Role Account"
-        subtitle="Create credentials using the selected role template and its permission preview"
-      >
-        <form
-          onSubmit={handleCreateUser}
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
-        >
-          <div>
-            <label className={ui.label}>Employee Name *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Suresh QC"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={ui.input}
-            />
-          </div>
-          <div>
-            <label className={ui.label}>Work Email *</label>
-            <input
-              type="email"
-              required
-              placeholder="qc@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={ui.input}
-            />
-          </div>
-          <div>
-            <label className={ui.label}>Password (min 8 chars) *</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={ui.input}
-            />
-          </div>
-          <div>
-            <label className={ui.label}>Role Template *</label>
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className={ui.select}
+          <div className="mt-5 flex justify-end gap-2 border-t border-zinc-200 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setName("");
+                setEmail("");
+                setPassword("");
+                setShowPassword(false);
+              }}
+              className={ui.btnSecondary}
             >
-              {USER_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_META[r].label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-5">
-            <div
-              className={`rounded-lg border px-3 py-2 text-[11px] ${
-                role === "admin"
-                  ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : "border-teal-200 bg-teal-50 text-teal-900"
-              }`}
-            >
-              {role === "admin"
-                ? "Admin access: this account can use Full ERP and configure system settings."
-                : `${ROLE_META[role].label}: Full ERP remains unavailable for this account.`}
-            </div>
-          </div>
-          <div className="flex items-end sm:col-span-2 lg:col-span-5">
+              Cancel
+            </button>
             <button
               type="submit"
               disabled={saving}
-              className={`${ui.btnTeal} w-full sm:w-auto`}
+              className={ui.btnTeal}
             >
               <UserPlus className="h-3.5 w-3.5" />
-              {saving ? "Creating..." : "Create Account"}
+              {saving ? "Creating..." : "Create Role Account"}
             </button>
           </div>
         </form>
