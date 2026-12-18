@@ -112,6 +112,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
+  const resultCardRef = useRef<HTMLDivElement | null>(null);
   const resolveRequestRef = useRef(0);
   const lastScannedRef = useRef<{ code: string; at: number }>({
     code: "",
@@ -129,6 +130,8 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
   );
   const [bag, setBag] = useState<TraceableBag | null>(null);
   const [showLabel, setShowLabel] = useState(false);
+  const [showMobileToast, setShowMobileToast] = useState(false);
+  const [mobileToastVersion, setMobileToastVersion] = useState(0);
 
   const httpsWarning = useSyncExternalStore(
     () => () => {},
@@ -140,6 +143,14 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
     },
     () => false
   );
+
+  const triggerMobileSuccess = useCallback(() => {
+    setShowMobileToast(true);
+    setMobileToastVersion((version) => version + 1);
+    if ("vibrate" in navigator) {
+      navigator.vibrate(80);
+    }
+  }, []);
 
   const resolveCode = useCallback(async (rawCode: string) => {
     const trimmed = rawCode.trim();
@@ -166,6 +177,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
       }
       setDetectedType(data.detectedType ?? null);
       setBag(data.bag);
+      triggerMobileSuccess();
     } catch {
       if (requestId === resolveRequestRef.current) {
         setError("Network error resolving code.");
@@ -175,7 +187,13 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [triggerMobileSuccess]);
+
+  useEffect(() => {
+    if (!showMobileToast) return;
+    const timer = window.setTimeout(() => setShowMobileToast(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [showMobileToast, mobileToastVersion]);
 
   useEffect(() => {
     const trimmed = initialCode.trim();
@@ -203,6 +221,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
         }
         setDetectedType(data.detectedType ?? null);
         setBag(data.bag);
+        triggerMobileSuccess();
       })
       .catch(() => {
         if (requestId === resolveRequestRef.current) {
@@ -213,7 +232,7 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
     return () => {
       resolveRequestRef.current += 1;
     };
-  }, [initialCode, resolveCode]);
+  }, [initialCode, resolveCode, triggerMobileSuccess]);
 
   const stopCamera = useCallback(() => {
     controlsRef.current?.stop();
@@ -488,23 +507,47 @@ export function ScannerClient({ userRole = "admin" }: { userRole?: string }) {
           )}
 
           {bag ? (
-            <div className="min-w-0 space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6">
+            <div
+              ref={resultCardRef}
+              className="min-w-0 space-y-4 rounded-2xl border border-zinc-200/85 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:space-y-5 sm:p-6"
+            >
               <div
                 role="status"
                 aria-live="polite"
-                className="fixed inset-x-3 bottom-20 z-50 flex items-start gap-3 rounded-2xl border border-emerald-300 bg-emerald-600 px-4 py-3 text-white shadow-xl sm:hidden"
+                className={`fixed inset-x-3 bottom-20 z-50 rounded-2xl border border-emerald-300 bg-emerald-600 p-4 text-white shadow-2xl transition-opacity sm:hidden ${
+                  showMobileToast ? "block" : "hidden"
+                }`}
               >
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-white" />
-                <div className="min-w-0">
-                  <p className="text-sm font-bold">
-                    {detectedType === "barcode"
-                      ? "Barcode Scanned Successfully."
-                      : "QR Code Scanned Successfully."}
-                  </p>
-                  <p className="mt-0.5 text-xs text-emerald-50">
-                    Decoded code: <span className="font-mono font-bold">{bag.barcodeNo}</span>
-                  </p>
+                <div className="flex items-start gap-3">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/15">
+                    <CheckCircle2 className="h-7 w-7 text-white" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-base font-bold">
+                      {detectedType === "barcode"
+                        ? "Barcode Scanned Successfully"
+                        : "QR Code Scanned Successfully"}
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-50">
+                      Decoded code:{" "}
+                      <span className="font-mono text-base font-bold text-white">
+                        {bag.barcodeNo}
+                      </span>
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    resultCardRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                  }
+                  className="mt-4 w-full rounded-xl bg-white px-4 py-3 text-sm font-bold text-emerald-800 shadow-sm"
+                >
+                  Open Bag Result
+                </button>
               </div>
 
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-emerald-900">
