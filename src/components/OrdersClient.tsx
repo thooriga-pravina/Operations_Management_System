@@ -271,6 +271,11 @@ export function OrdersClient({
     .reduce((s, r) => s + Math.max(0, r.balance), 0);
 
   const selectedRevPo = pos.find((p) => p.id === revPoId) ?? null;
+  const proposedQty = Number(revQty);
+  const proposedBalance =
+    selectedRevPo && proposedQty > 0
+      ? proposedQty - selectedRevPo.approved
+      : null;
   const allRevisions = pos.flatMap((p) =>
     p.revisions.map((r) => ({
       ...r,
@@ -968,10 +973,33 @@ export function OrdersClient({
             </div>
           </div>
           {selectedRevPo && (
-            <div className="rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600">
-              Approved Supply:{" "}
-              <strong>{selectedRevPo.approved.toFixed(3)} MT</strong> • Balance:{" "}
-              <strong>{selectedRevPo.balance.toFixed(3)} MT</strong>
+            <div className="grid gap-2 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600 sm:grid-cols-3">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                  Approved Supply
+                </div>
+                <strong className="text-zinc-900">
+                  {selectedRevPo.approved.toFixed(3)} MT
+                </strong>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                  Current Balance
+                </div>
+                <strong className="text-zinc-900">
+                  {selectedRevPo.balance.toFixed(3)} MT
+                </strong>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                  After Edit Balance
+                </div>
+                <strong className="text-teal-800">
+                  {proposedBalance !== null
+                    ? `${proposedBalance.toFixed(3)} MT`
+                    : "Enter new quantity"}
+                </strong>
+              </div>
             </div>
           )}
           <button type="submit" className={ui.btnTeal}>

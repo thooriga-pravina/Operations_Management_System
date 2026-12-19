@@ -36,6 +36,8 @@ interface OpenPO {
   size: string;
   quality: string;
   destination: string;
+  qty: number;
+  approved: number;
   balance: number;
 }
 
@@ -131,10 +133,7 @@ export function DispatchClient({
   const [quality, setQuality] = useState(
     matchedInitialPo?.quality ?? master.qualities[0] ?? ""
   );
-  const [primaryBags, setPrimaryBags] = useState(3);
-  const [alternateSize, setAlternateSize] = useState("");
-  const [alternateBags, setAlternateBags] = useState(0);
-  const [alternateApproval, setAlternateApproval] = useState("");
+  const [requiredLoadQty, setRequiredLoadQty] = useState("3");
   const [loadingShift, setLoadingShift] = useState(master.shifts[0] ?? "A");
   const [loadedBy, setLoadedBy] = useState(defaultLoadedBy);
   const [weighbridgeWeight, setWeighbridgeWeight] = useState("");
@@ -144,6 +143,7 @@ export function DispatchClient({
     ""
   );
   const [batchFilter, setBatchFilter] = useState("");
+  const selectedPo = openPOs.find((po) => po.id === poId) ?? null;
 
   const selectPo = (nextPoId: string) => {
     setPoId(nextPoId);
@@ -188,89 +188,52 @@ export function DispatchClient({
     [available]
   );
 
-  const eligibleForTruck = useMemo(() => {
-    const allowed = new Set([size]);
-    if (alternateBags > 0 && alternateSize) allowed.add(alternateSize);
-    return available.filter(
-      (b) =>
-        b.quality === quality &&
-        allowed.has(b.size) &&
-        (!batchFilter || b.batchNo === batchFilter)
-    );
-  }, [available, size, quality, alternateBags, alternateSize, batchFilter]);
-
-  function generateLoadingRows() {
-    setError(null);
-    setNotice(null);
-    const total = Number(primaryBags) + Number(alternateBags);
-    if (
-      !dispatchDate ||
-      !transporterId ||
-      !vehicle.trim() ||
-      !poId ||
-      !size ||
-      !quality ||
-      !loadingShift ||
-      !loadedBy
-    ) {
-      setError("Complete all truck header fields and Customer PO.");
-      return;
-    }
-    if (total < 1) {
-      setError("Enter at least 1 bag.");
-      return;
-    }
-    if (
-      alternateBags > 0 &&
-      (!alternateSize || alternateSize === size || !alternateApproval.trim())
-    ) {
-      setError(
-        "Mixed-size loading requires a distinct alternate size and approval reference."
-      );
-      return;
-    }
-    setSelectedBagIds(Array(total).fill(""));
-    setSelectionMode("");
-  }
+  const eligibleForTruck = useMemo(
+    () =>
+      available.filter(
+        (bag) =>
+          bag.quality === quality &&
+          bag.size === size &&
+          (!batchFilter || bag.batchNo === batchFilter)
+      ),
+    [available, size, quality, batchFilter]
+  );
 
   function applyFifoSelection() {
     setError(null);
-    if (selectedBagIds.length === 0) {
-      setError("Generate loading rows first.");
+    const target = Number(requiredLoadQty);
+    if (!(target > 0)) {
+      setError("Enter a required load quantity greater than 0 MT.");
       return;
     }
-    const primaryMatches = eligibleForTruck
-      .filter((b) => b.size === size)
-      .slice(0, primaryBags);
-    if (primaryMatches.length < primaryBags) {
-      setError(
-        `Only ${primaryMatches.length} QC-approved FIFO bags available for ${size}.`
-      );
+    if (!poId || !batchFilter) {
+      setError("Select a Customer PO and Batch Source first.");
       return;
     }
-    const altMatches =
-      alternateBags > 0
-        ? eligibleForTruck
-            .filter((b) => b.size === alternateSize)
-            .slice(0, alternateBags)
-        : [];
-    if (altMatches.length < alternateBags) {
-      setError(
-        `Only ${altMatches.length} QC-approved FIFO bags available for alternate size ${alternateSize}.`
-      );
+
+    const matches: AvailableBag[] = [];
+    let selectedQty = 0;
+    for (const bag of eligibleForTruck) {
+      if (selectedQty >= target) break;
+      matches.push(bag);
+      selectedQty += bag.qty;
+    }
+    if (matches.length === 0) {
+      setError("No QC-approved bags match this PO and batch.");
       return;
     }
-    setSelectedBagIds([...primaryMatches, ...altMatches].map((b) => b.id));
+
+    setSelectedBagIds(matches.map((bag) => bag.id));
     setSelectionMode("FIFO");
   }
 
   function enableManualSelection() {
-    if (selectedBagIds.length === 0) {
-      setError("Generate loading rows first.");
+    if (!poId || !batchFilter) {
+      setError("Select a Customer PO and Batch Source first.");
       return;
     }
     setSelectionMode("MANUAL");
-    setSelectedBagIds(Array(selectedBagIds.length).fill(""));
+    setSelectedBagIds([]);
   }
 
   async function saveDispatch() {
@@ -295,10 +258,10 @@ export function DispatchClient({
           destination,
           size,
           quality,
-          primaryBags,
-          alternateSize,
-          alternateBags,
-          alternateApproval,
+          primaryBags: selectedBagIds.length,
+          alternateSize: "",
+          alternateBags: 0,
+          alternateApproval: "",
           loadingShift,
           loadedBy,
           weighbridgeWeight: Number(weighbridgeWeight),
@@ -335,6 +298,9 @@ export function DispatchClient({
   const batchTotalQty = selectedBatch.reduce((sum, bag) => sum + bag.qty, 0);
   const batchRemainingQty = Math.max(0, batchTotalQty - selectedBatchQty);
   const packedTotal = chosenBags.reduce((s, b) => s + b.qty, 0);
+  const poBalanceAfterTruck = selectedPo
+    ? Math.max(0, selectedPo.balance - packedTotal)
+    : null;
   const wb = Number(weighbridgeWeight || 0);
   const diff = wb - packedTotal;
   const variancePct = packedTotal ? (diff / packedTotal) * 100 : 0;
@@ -807,68 +773,29 @@ export function DispatchClient({
             </div>
             <div>
               <label className={ui.label}>PO Required Size</label>
-              <select
+              <input
                 value={size}
-                onChange={(e) => setSize(e.target.value)}
-                className={ui.select}
-              >
-                {master.sizes.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+                readOnly
+                className={`${ui.input} bg-zinc-50 text-zinc-600`}
+              />
             </div>
             <div>
               <label className={ui.label}>Required Quality</label>
-              <select
+              <input
                 value={quality}
-                onChange={(e) => setQuality(e.target.value)}
-                className={ui.select}
-              >
-                {master.qualities.map((q) => (
-                  <option key={q}>{q}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={ui.label}>Primary Size Bags</label>
-              <input
-                type="number"
-                min={0}
-                value={primaryBags}
-                onChange={(e) => setPrimaryBags(Number(e.target.value))}
-                className={ui.input}
+                readOnly
+                className={`${ui.input} bg-zinc-50 text-zinc-600`}
               />
             </div>
             <div>
-              <label className={ui.label}>Alternate Size (Mixed Load)</label>
-              <select
-                value={alternateSize}
-                onChange={(e) => setAlternateSize(e.target.value)}
-                className={ui.select}
-              >
-                <option value="">None</option>
-                {master.sizes.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={ui.label}>Alternate Bags Count</label>
+              <label className={ui.label}>Required Load (MT) *</label>
               <input
                 type="number"
+                step="0.001"
                 min={0}
-                value={alternateBags}
-                onChange={(e) => setAlternateBags(Number(e.target.value))}
-                className={ui.input}
-              />
-            </div>
-            <div>
-              <label className={ui.label}>Alternate Approval Ref.</label>
-              <input
-                type="text"
-                value={alternateApproval}
-                onChange={(e) => setAlternateApproval(e.target.value)}
-                className={ui.input}
+                value={requiredLoadQty}
+                onChange={(e) => setRequiredLoadQty(e.target.value)}
+                className={`${ui.input} font-mono`}
               />
             </div>
             <div>
@@ -911,6 +838,31 @@ export function DispatchClient({
               />
             </div>
           </div>
+
+          {selectedPo && (
+            <div className="grid gap-2 rounded-2xl border border-teal-200 bg-teal-50/60 p-3 text-xs sm:grid-cols-4">
+              <div>
+                <div className="text-zinc-500">PO Total</div>
+                <div className="font-mono font-bold text-zinc-950">{selectedPo.qty.toFixed(3)} MT</div>
+              </div>
+              <div>
+                <div className="text-zinc-500">Already Supplied</div>
+                <div className="font-mono font-bold text-zinc-950">{selectedPo.approved.toFixed(3)} MT</div>
+              </div>
+              <div>
+                <div className="text-zinc-500">Current Balance</div>
+                <div className="font-mono font-bold text-zinc-950">{selectedPo.balance.toFixed(3)} MT</div>
+              </div>
+              <div>
+                <div className="text-zinc-500">Balance After Truck</div>
+                <div className="font-mono font-bold text-teal-800">
+                  {poBalanceAfterTruck !== null
+                    ? `${poBalanceAfterTruck.toFixed(3)} MT`
+                    : "Select bags"}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Live Weight Reconciliation Strip */}
           <div className="grid grid-cols-3 gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-center text-xs">
@@ -987,101 +939,91 @@ export function DispatchClient({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={generateLoadingRows}
-              className={ui.btnPrimary}
+              onClick={applyFifoSelection}
+              className={selectionMode === "FIFO" ? ui.btnTeal : ui.btnPrimary}
             >
-              Generate Rows
+              Auto-Pick FIFO
+            </button>
+            <button
+              type="button"
+              onClick={enableManualSelection}
+              className={
+                selectionMode === "MANUAL" ? ui.btnTeal : ui.btnSecondary
+              }
+            >
+              Manual Pick
             </button>
             {selectedBagIds.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  onClick={applyFifoSelection}
-                  className={
-                    selectionMode === "FIFO" ? ui.btnTeal : ui.btnSecondary
-                  }
-                >
-                  Auto-Pick FIFO
-                </button>
-                <button
-                  type="button"
-                  onClick={enableManualSelection}
-                  className={
-                    selectionMode === "MANUAL" ? ui.btnTeal : ui.btnSecondary
-                  }
-                >
-                  Manual Pick
-                </button>
-                <button
-                  type="button"
-                  onClick={saveDispatch}
-                  disabled={saving}
-                  className={ui.btnTeal}
-                >
-                  {saving ? "Saving..." : "Submit Truck"}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={saveDispatch}
+                disabled={saving}
+                className={ui.btnTeal}
+              >
+                {saving ? "Saving..." : "Submit Truck"}
+              </button>
             )}
           </div>
 
-          {selectedBagIds.length > 0 && (
-            <div className={ui.tableWrap}>
-              <table className="w-full text-left">
-                <thead className={ui.thead}>
-                  <tr>
-                    <th className={ui.th}>#</th>
-                    <th className={ui.th}>Bag</th>
-                    <th className={ui.th}>Size</th>
-                    <th className={ui.th}>MT</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {selectedBagIds.map((bagId, idx) => {
-                    const b = available.find((x) => x.id === bagId);
-                    return (
-                      <tr key={idx} className={ui.tr}>
-                        <td className={ui.td}>{idx + 1}</td>
-                        <td className={ui.td}>
-                          <select
-                            disabled={selectionMode !== "MANUAL"}
-                            value={bagId}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              if (
-                                val &&
-                                selectedBagIds.some(
-                                  (existing, i) => i !== idx && existing === val
-                                )
-                              ) {
-                                setError(
-                                  "Barcode already assigned to another slot."
-                                );
-                                return;
-                              }
-                              setSelectedBagIds((prev) =>
-                                prev.map((id, i) => (i === idx ? val : id))
-                              );
-                            }}
-                            className="w-full rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs disabled:bg-zinc-50"
-                          >
-                            <option value="">Select Bag</option>
-                            {eligibleForTruck.map((optBag) => (
-                              <option key={optBag.id} value={optBag.id}>
-                                {optBag.barcodeNo} | {fmtDateGB(optBag.packedDate)}{" "}
-                                | {optBag.qty.toFixed(3)} MT
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className={ui.td}>{b?.size ?? ""}</td>
-                        <td className={`${ui.td} font-mono`}>
-                          {b ? b.qty.toFixed(3) : ""}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          {selectionMode === "MANUAL" && (
+            <div className="space-y-2 rounded-2xl border border-zinc-200 p-3">
+              <div className="text-xs font-bold text-zinc-900">
+                Select Bags Manually
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {eligibleForTruck.map((bag) => {
+                  const checked = selectedBagIds.includes(bag.id);
+                  return (
+                    <label
+                      key={bag.id}
+                      className={`flex items-center gap-2 rounded-xl border p-2.5 text-xs ${
+                        checked
+                          ? "border-teal-600 bg-teal-50"
+                          : "border-zinc-200 bg-white"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          setSelectedBagIds((prev) =>
+                            e.target.checked
+                              ? [...prev, bag.id]
+                              : prev.filter((id) => id !== bag.id)
+                          );
+                        }}
+                        className="h-4 w-4 accent-teal-700"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-mono font-bold text-zinc-950">
+                          {bag.barcodeNo}
+                        </span>
+                        <span className="text-[10px] text-zinc-500">
+                          {fmtDateGB(bag.packedDate)} • {bag.qty.toFixed(3)} MT
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {selectionMode === "FIFO" && selectedBagIds.length > 0 && (
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-3">
+              <div className="text-xs font-bold text-teal-900">
+                FIFO Bags Selected ({selectedBagIds.length})
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {chosenBags.map((bag) => (
+                  <span
+                    key={bag.id}
+                    className="rounded-lg border border-teal-200 bg-white px-2 py-1 font-mono text-[11px] font-semibold text-zinc-700"
+                  >
+                    {bag.barcodeNo} • {bag.qty.toFixed(3)} MT
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>
