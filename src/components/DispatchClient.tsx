@@ -143,6 +143,7 @@ export function DispatchClient({
     ""
   );
   const [batchFilter, setBatchFilter] = useState("");
+  const [batchSources, setBatchSources] = useState<string[]>([]);
   const selectedPo = openPOs.find((po) => po.id === poId) ?? null;
 
   const selectPo = (nextPoId: string) => {
@@ -194,9 +195,9 @@ export function DispatchClient({
         (bag) =>
           bag.quality === quality &&
           bag.size === size &&
-          (!batchFilter || bag.batchNo === batchFilter)
+          batchSources.includes(bag.batchNo)
       ),
-    [available, size, quality, batchFilter]
+    [available, size, quality, batchSources]
   );
 
   function applyFifoSelection() {
@@ -206,8 +207,8 @@ export function DispatchClient({
       setError("Enter a required load quantity greater than 0 MT.");
       return;
     }
-    if (!poId || !batchFilter) {
-      setError("Select a Customer PO and Batch Source first.");
+    if (!poId || batchSources.length === 0) {
+      setError("Select a Customer PO and at least one Batch Source.");
       return;
     }
 
@@ -228,8 +229,8 @@ export function DispatchClient({
   }
 
   function enableManualSelection() {
-    if (!poId || !batchFilter) {
-      setError("Select a Customer PO and Batch Source first.");
+    if (!poId || batchSources.length === 0) {
+      setError("Select a Customer PO and at least one Batch Source.");
       return;
     }
     setSelectionMode("MANUAL");
@@ -275,6 +276,8 @@ export function DispatchClient({
       }
       setSelectedBagIds([]);
       setSelectionMode("");
+      setBatchSources([]);
+      setBatchFilter("");
       setVehicle("");
       setInvoice("");
       setWeighbridgeWeight("");
@@ -289,14 +292,19 @@ export function DispatchClient({
   const chosenBags = selectedBagIds
     .map((id) => available.find((b) => b.id === id))
     .filter((b): b is AvailableBag => Boolean(b));
-  const selectedBatch = batchFilter
-    ? available.filter((bag) => bag.batchNo === batchFilter)
-    : [];
-  const selectedBatchQty = chosenBags
-    .filter((bag) => bag.batchNo === batchFilter)
-    .reduce((sum, bag) => sum + bag.qty, 0);
-  const batchTotalQty = selectedBatch.reduce((sum, bag) => sum + bag.qty, 0);
-  const batchRemainingQty = Math.max(0, batchTotalQty - selectedBatchQty);
+  const batchSourceSummaries = batchSources.map((batchNo) => {
+    const batchBags = available.filter((bag) => bag.batchNo === batchNo);
+    const selectedQty = chosenBags
+      .filter((bag) => bag.batchNo === batchNo)
+      .reduce((sum, bag) => sum + bag.qty, 0);
+    const totalQty = batchBags.reduce((sum, bag) => sum + bag.qty, 0);
+    return {
+      batchNo,
+      totalQty,
+      selectedQty,
+      remainingQty: Math.max(0, totalQty - selectedQty),
+    };
+  });
   const packedTotal = chosenBags.reduce((s, b) => s + b.qty, 0);
   const poBalanceAfterTruck = selectedPo
     ? Math.max(0, selectedPo.balance - packedTotal)
@@ -894,44 +902,96 @@ export function DispatchClient({
           </div>
 
           <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
-            <label className={ui.label}>Batch Source</label>
-            <select
-              value={batchFilter}
-              onChange={(e) => {
-                setBatchFilter(e.target.value);
-                setSelectedBagIds([]);
-                setSelectionMode("");
-                setError(null);
-              }}
-              className={ui.select}
-            >
-              <option value="">All available batches</option>
-              {batchNumbers.map((batchNo) => (
-                <option key={batchNo} value={batchNo}>
-                  {batchNo}
-                </option>
-              ))}
-            </select>
-            {batchFilter && (
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-xl border border-zinc-200 bg-white p-2">
-                  <div className="text-zinc-500">Batch Total</div>
-                  <div className="font-mono font-bold text-zinc-950">
-                    {batchTotalQty.toFixed(3)} MT
+            <label className={ui.label}>Batch Sources</label>
+            <div className="flex gap-2">
+              <select
+                value={batchFilter}
+                onChange={(e) => setBatchFilter(e.target.value)}
+                className={`${ui.select} min-w-0 flex-1`}
+              >
+                <option value="">Choose a batch</option>
+                {batchNumbers
+                  .filter((batchNo) => !batchSources.includes(batchNo))
+                  .map((batchNo) => (
+                    <option key={batchNo} value={batchNo}>
+                      {batchNo}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                disabled={!batchFilter}
+                onClick={() => {
+                  if (!batchFilter || batchSources.includes(batchFilter)) return;
+                  setBatchSources((prev) => [...prev, batchFilter]);
+                  setBatchFilter("");
+                  setSelectedBagIds([]);
+                  setSelectionMode("");
+                  setError(null);
+                }}
+                className={ui.btnSecondary}
+              >
+                Add Batch
+              </button>
+            </div>
+
+            {batchSourceSummaries.length === 0 ? (
+              <p className="mt-2 text-[11px] text-zinc-500">
+                Add one or more batches to load this truck.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {batchSourceSummaries.map((summary) => (
+                  <div
+                    key={summary.batchNo}
+                    className="rounded-xl border border-zinc-200 bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-zinc-950">
+                        {summary.batchNo}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBatchSources((prev) =>
+                            prev.filter((batchNo) => batchNo !== summary.batchNo)
+                          );
+                          setSelectedBagIds((prev) =>
+                            prev.filter(
+                              (id) =>
+                                available.find((bag) => bag.id === id)?.batchNo !==
+                                summary.batchNo
+                            )
+                          );
+                          setSelectionMode("");
+                        }}
+                        className="text-[10px] font-bold text-rose-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+                      <div>
+                        <div className="text-zinc-500">Batch Total</div>
+                        <div className="font-mono font-bold text-zinc-950">
+                          {summary.totalQty.toFixed(3)} MT
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-zinc-500">Selected</div>
+                        <div className="font-mono font-bold text-teal-800">
+                          {summary.selectedQty.toFixed(3)} MT
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-zinc-500">Remaining</div>
+                        <div className="font-mono font-bold text-amber-800">
+                          {summary.remainingQty.toFixed(3)} MT
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="rounded-xl border border-zinc-200 bg-white p-2">
-                  <div className="text-zinc-500">Selected</div>
-                  <div className="font-mono font-bold text-teal-800">
-                    {selectedBatchQty.toFixed(3)} MT
-                  </div>
-                </div>
-                <div className="rounded-xl border border-zinc-200 bg-white p-2">
-                  <div className="text-zinc-500">Remaining</div>
-                  <div className="font-mono font-bold text-amber-800">
-                    {batchRemainingQty.toFixed(3)} MT
-                  </div>
-                </div>
+                ))}
               </div>
             )}
           </div>
