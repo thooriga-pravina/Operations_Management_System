@@ -644,26 +644,28 @@ export function DashboardClient({
         </div>
       )}
 
-      <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 print:hidden">
-        {(
-          [
-            ["overview", "Overview"],
-            ["reports", "Reports"],
-          ] as const
-        ).map(([tab, label]) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setDashboardTab(tab)}
-            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              dashboardTab === tab
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-600 hover:text-zinc-950"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="border-b border-zinc-200 print:hidden">
+        <div className="flex items-end gap-6">
+          {(
+            [
+              ["overview", "Overview"],
+              ["reports", "Reports"],
+            ] as const
+          ).map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setDashboardTab(tab)}
+              className={`border-b-2 px-1 pb-2.5 pt-1 text-sm font-bold transition ${
+                dashboardTab === tab
+                  ? "border-teal-700 text-teal-800"
+                  : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-900"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {dashboardTab === "reports" ? (

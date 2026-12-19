@@ -281,12 +281,6 @@ function SidebarContent({
         </Link>
       </div>
 
-      <div className="px-3 pt-3">
-        <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
-          {isAdmin ? "Full ERP" : roleBannerText}
-        </div>
-      </div>
-
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {effectiveMode === "simple" ? (
           <div className="space-y-1">

@@ -31,7 +31,7 @@ export interface TeamUserAccount {
 }
 
 const ROLE_PERMISSION_SUMMARY: Record<UserRole, string[]> = {
-  admin: ["All modules", "Full ERP", "System settings"],
+  admin: ["All modules", "Complete ERP", "System settings"],
   packing: ["QR Studio", "Packing", "Stock & transfers"],
   qc: ["Lab QC", "Bag edits", "Gate dispatch QC"],
   dispatch: ["Customer POs", "Dispatch", "Invoices & returns"],
@@ -143,7 +143,7 @@ export function TeamRolesTab({
       nextRole === "admin" &&
       u.role !== "admin" &&
       !window.confirm(
-        `Assign Plant Admin to ${u.email}? This grants Full ERP and system configuration access.`
+        `Assign Plant Admin to ${u.email}? This grants complete ERP and system configuration access.`
       )
     ) {
       return;
@@ -174,7 +174,7 @@ export function TeamRolesTab({
         title="New Role Account"
         subtitle="Enter login details, then choose the exact role template this account should receive"
         action={
-          <StatusBadge tone="teal">Full ERP is Admin only</StatusBadge>
+          <StatusBadge tone="teal">Admin only</StatusBadge>
         }
       >
         <form onSubmit={handleCreateUser}>
@@ -297,7 +297,7 @@ export function TeamRolesTab({
                           }
                         >
                           {key === "admin"
-                            ? "Full ERP"
+                            ? "ERP"
                             : meta.readOnly
                               ? "Read-only"
                               : "Department"}
@@ -335,7 +335,7 @@ export function TeamRolesTab({
                     tone={role === "admin" ? "teal" : ROLE_META[role].readOnly ? "amber" : "emerald"}
                   >
                     {role === "admin"
-                      ? "Full ERP"
+                      ? "ERP"
                       : ROLE_META[role].readOnly
                         ? "Read-only"
                         : "Department"}
@@ -363,9 +363,9 @@ export function TeamRolesTab({
                 >
                   {role === "admin" ? (
                     <>
-                      <strong>ERP access only</strong>
+                      <strong>ERP access</strong>
                       <br />
-                      This account uses Full ERP and can configure system settings.
+                      This account uses the complete ERP and can configure system settings.
                     </>
                   ) : (
                     <>
