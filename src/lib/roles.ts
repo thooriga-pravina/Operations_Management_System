@@ -74,7 +74,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     label: "Packing Dept",
     shortLabel: "Packing",
     description:
-      "QR & Barcode Studio, Bulk Packing, Opening Stock, Live Stock & Yard Transfers, Scanner, and Scan Logs.",
+      "QR & Barcode Studio, Bulk Packing, Opening Stock, Live Stock & Yard Transfers, and Scanner.",
     homePath: "/packing",
     readOnly: false,
   },
@@ -98,7 +98,7 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     label: "Management (View-Only)",
     shortLabel: "Management",
     description:
-      "Read-only executive access to Overview, Live Stock, Lots, Customer POs, Invoices, Scanner, and Scan Logs.",
+      "Read-only executive access to Overview, Live Stock, Lots, Customer POs, Invoices, and Scanner.",
     homePath: "/dashboard",
     readOnly: true,
   },
@@ -151,7 +151,6 @@ export const ROUTE_ACCESS_RULES: Array<{
   { prefix: "/transfer", title: "Stock Transfers", roles: TRANSFER_WRITE_ROLES },
   { prefix: "/lots", title: "Lot Summary", roles: OVERVIEW_READ_ROLES },
   { prefix: "/scanner", title: "Dual Scanner", roles: ALL_ROLES },
-  { prefix: "/logs", title: "Scan Activity Logs", roles: OVERVIEW_READ_ROLES },
   { prefix: "/settings", title: "Masters & Team Setup", roles: ADMIN_ONLY_ROLES },
 ];
 

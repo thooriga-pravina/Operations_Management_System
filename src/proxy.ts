@@ -20,7 +20,6 @@ const PROTECTED_PREFIXES = [
   "/lots",
   "/settings",
   "/scanner",
-  "/logs",
 ];
 
 function clearSessionIfPresent(
@@ -98,7 +97,6 @@ export const config = {
     "/lots/:path*",
     "/settings/:path*",
     "/scanner/:path*",
-    "/logs/:path*",
     "/login",
   ],
 };

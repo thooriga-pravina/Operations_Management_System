@@ -533,6 +533,19 @@ export async function computeDashboardSnapshot(
   const packedQty = periodBags.reduce((s, b) => s + b.qty, 0);
   const dispatchedQty = periodDispatches.reduce((s, di) => s + di.qty, 0);
 
+  const overallPackedBags = bags.filter((b) => b.stockSource !== "OPENING_STOCK");
+  const overallDispatchedItems = dispatchItems.filter((di) =>
+    isApprovedQc(di.dispatchBatch.qcStatus)
+  );
+  const overallTotals = {
+    packedQty: overallPackedBags.reduce((sum, bag) => sum + bag.qty, 0),
+    packedBagsCount: overallPackedBags.length,
+    dispatchedQty: overallDispatchedItems.reduce((sum, item) => sum + item.qty, 0),
+    dispatchedBagsCount: overallDispatchedItems.length,
+    openPoCount: pos.filter((po) => po.status !== "Closed" && po.status !== "Cancelled").length,
+    completedPoCount: pos.filter((po) => po.status === "Closed").length,
+  };
+
   const customerSalesMap = new Map<string, {
     customerName: string;
     grossQty: number;
@@ -720,6 +733,7 @@ export async function computeDashboardSnapshot(
     dispatchedBagsCount: periodDispatches.length,
     availableQty,
     availableBagsCount: availableAsOfTo.length,
+    overallTotals,
     shelfCounts: counts,
     expiredBags,
     poSupplyRows,

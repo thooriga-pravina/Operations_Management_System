@@ -87,6 +87,14 @@ export interface DashboardSnapshot {
   dispatchedBagsCount: number;
   availableQty: number;
   availableBagsCount: number;
+  overallTotals?: {
+    packedQty: number;
+    packedBagsCount: number;
+    dispatchedQty: number;
+    dispatchedBagsCount: number;
+    openPoCount: number;
+    completedPoCount: number;
+  };
   shelfCounts: {
     safe: number;
     first: number;
@@ -215,16 +223,6 @@ function OperationsAlertBar({
           <ArrowRight className="h-3 w-3" />
         </Link>
       )}
-      {alertBagsCount > 0 && (
-        <a
-          href="#scan-analytics"
-          className="inline-flex items-center gap-1.5 rounded-full border border-rose-300 bg-white px-3 py-1 font-semibold text-rose-700 transition hover:bg-rose-50"
-        >
-          <ShieldAlert className="h-3.5 w-3.5" />
-          QR Anomaly Watch: {alertBagsCount} flagged bag(s)
-          <ArrowRight className="h-3 w-3" />
-        </a>
-      )}
     </div>
   );
 }
@@ -251,10 +249,9 @@ function ScanAnalyticsSection({
         title="QR Scan Analytics & Counterfeit Watch"
         subtitle="Customer public QR verifications vs. internal traceability traces & multi-device anomaly signals"
         action={
-          <Link href="/logs" className={ui.btnSecondary}>
-            Full Audit Logs
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          <span className={ui.btnSecondary}>
+            Audit views unavailable
+          </span>
         }
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -319,7 +316,7 @@ function ScanAnalyticsSection({
                 {stats.topBags.map((bag) => (
                   <Link
                     key={bag.barcodeNo}
-                    href={`/logs?bag=${encodeURIComponent(bag.barcodeNo)}`}
+                    href="#scan-analytics"
                     className="group flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs transition hover:bg-teal-50/40"
                   >
                     <div>
@@ -383,11 +380,7 @@ function ScanAnalyticsSection({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <Link
-                            href={
-                              row.barcodeNo
-                                ? `/logs?bag=${encodeURIComponent(row.barcodeNo)}`
-                                : "/logs"
-                            }
+                            href="#scan-analytics"
                             className="font-mono font-bold text-teal-700 hover:underline"
                           >
                             {row.barcodeNo || "-"}
@@ -614,10 +607,17 @@ export function DashboardClient({
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Command Center"
-        title={periodLabel}
-        description={`Period throughput & FIFO closing stock as on ${fmtDateGB(data.to)}. Opening-stock migration is counted in closing inventory and aging checks.`}
+        title={dashboardTab === "overview" ? "Operations Overview" : periodLabel}
+        description={
+          dashboardTab === "overview"
+            ? `Live overall plant position as on ${fmtDateGB(data.to)}. Stock, dispatch, and PO totals are all-time totals.`
+            : `Period throughput & FIFO closing stock as on ${fmtDateGB(data.to)}. Opening-stock migration is counted in closing inventory and aging checks.`
+        }
         actions={
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            {dashboardTab === "overview" ? (
+              <StatusBadge tone="teal">Live Snapshot</StatusBadge>
+            ) : (
             <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
               {(["date", "month"] as const).map((m) => (
                 <button
@@ -637,8 +637,9 @@ export function DashboardClient({
                 </button>
               ))}
             </div>
+            )}
 
-            {mode === "date" ? (
+            {dashboardTab !== "overview" && (mode === "date" ? (
               <input
                 type="date"
                 value={selectedDate}
@@ -660,7 +661,7 @@ export function DashboardClient({
                 }}
                 className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-sm font-medium text-zinc-800 outline-none focus:border-teal-600 sm:min-h-0 sm:w-auto sm:px-3 sm:text-xs"
               />
-            )}
+            ))}
 
             <Link href="/packing" className={ui.btnSecondary}>
               <PackageCheck className="h-3.5 w-3.5" />
@@ -913,17 +914,17 @@ export function DashboardClient({
       {/* Top KPI Row */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <KpiCard
-          label="Packed Volume (Period)"
-          value={`${data.packedQty.toFixed(3)} MT`}
-          sublabel={`${data.packedBagsCount} jumbo bag(s) produced • View Packing`}
+          label={dashboardTab === "overview" ? "Total Packed Volume" : "Packed Volume (Period)"}
+          value={`${(dashboardTab === "overview" ? data.overallTotals?.packedQty : data.packedQty) ?? 0 >= 0 ? ((dashboardTab === "overview" ? data.overallTotals?.packedQty : data.packedQty) ?? 0).toFixed(3) : "0.000"} MT`}
+          sublabel={`${dashboardTab === "overview" ? data.overallTotals?.packedBagsCount ?? 0 : data.packedBagsCount} jumbo bag(s) produced • View Packing`}
           tone="teal"
           href="/packing"
           icon={<PackageCheck className="h-4 w-4" />}
         />
         <KpiCard
-          label="Dispatched Volume (Period)"
-          value={`${data.dispatchedQty.toFixed(3)} MT`}
-          sublabel={`${data.dispatchedBagsCount} approved bag(s) shipped • View Dispatch`}
+          label={dashboardTab === "overview" ? "Total Dispatched Volume" : "Dispatched Volume (Period)"}
+          value={`${(dashboardTab === "overview" ? data.overallTotals?.dispatchedQty : data.dispatchedQty) ?? 0 >= 0 ? ((dashboardTab === "overview" ? data.overallTotals?.dispatchedQty : data.dispatchedQty) ?? 0).toFixed(3) : "0.000"} MT`}
+          sublabel={`${dashboardTab === "overview" ? data.overallTotals?.dispatchedBagsCount ?? 0 : data.dispatchedBagsCount} approved bag(s) shipped • View Dispatch`}
           tone="emerald"
           href="/dispatch"
           icon={<Truck className="h-4 w-4" />}
@@ -1148,9 +1149,6 @@ export function DashboardClient({
           </div>
         </SurfaceCard>
       </div>
-
-      {/* QR Scan Analytics & Counterfeit Watch */}
-      <ScanAnalyticsSection scanAnalytics={data.scanAnalytics} />
 
       {/* PO Fulfillment Grid */}
       <SurfaceCard

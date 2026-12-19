@@ -36,7 +36,7 @@ const ROLE_PERMISSION_SUMMARY: Record<UserRole, string[]> = {
   qc: ["Lab QC", "Bag edits", "Gate dispatch QC"],
   dispatch: ["Customer POs", "Dispatch", "Invoices & returns"],
   management: ["Overview", "Stock", "POs & invoices"],
-  staff: ["Operations", "Scanner", "Scan logs"],
+  staff: ["Operations", "Scanner"],
 };
 
 export function TeamRolesTab({

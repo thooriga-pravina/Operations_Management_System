@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   ArrowRightLeft,
   Boxes,
   CalendarClock,
@@ -195,7 +194,6 @@ const FULL_NAV_GROUPS = [
       { href: "/stock", label: "Stock & Shelf Life", icon: Boxes },
       { href: "/transfer", label: "Stock Transfers", icon: ArrowRightLeft },
       { href: "/lots", label: "Lot Summary", icon: CheckSquare },
-      { href: "/logs", label: "Scan Audit Logs", icon: Activity },
       { href: "/settings", label: "Masters & Config", icon: Settings2 },
     ],
   },
@@ -256,7 +254,6 @@ function SidebarContent({
     items: group.items.filter((item) => canAccessRoute(normalizedRole, item.href)),
   })).filter((group) => group.items.length > 0);
   const showSettingsNav = canAccessRoute(normalizedRole, "/settings");
-  const showLogsNav = canAccessRoute(normalizedRole, "/logs");
   const isAdmin = normalizedRole === "admin";
   const effectiveMode = isAdmin ? "full" : "simple";
   const homeHref = getRoleHomePath(normalizedRole);
@@ -309,7 +306,7 @@ function SidebarContent({
                 </Link>
               );
             })}
-            {(showSettingsNav || showLogsNav) && (
+            {showSettingsNav && (
               <div className="pt-3">
                 <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
                   Setup &amp; Logs
@@ -332,26 +329,6 @@ function SidebarContent({
                       }`}
                     />
                     <span>Settings &amp; Team</span>
-                  </Link>
-                )}
-                {showLogsNav && (
-                  <Link
-                    href="/logs"
-                    onClick={onNavigate}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-                      pathname.startsWith("/logs")
-                        ? "bg-teal-50 font-semibold text-teal-800"
-                        : "text-zinc-600 hover:bg-zinc-100/80 hover:text-zinc-950"
-                    }`}
-                  >
-                    <Activity
-                      className={`h-4 w-4 shrink-0 ${
-                        pathname.startsWith("/logs")
-                          ? "text-teal-700"
-                          : "text-zinc-400"
-                      }`}
-                    />
-                    <span>Scan Logs</span>
                   </Link>
                 )}
               </div>
