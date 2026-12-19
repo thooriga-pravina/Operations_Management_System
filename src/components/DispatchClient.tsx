@@ -19,6 +19,7 @@ import {
 interface AvailableBag {
   id: string;
   barcodeNo: string;
+  batchNo: string;
   lot: string;
   packedDate: string;
   size: string;
@@ -142,6 +143,7 @@ export function DispatchClient({
   const [selectionMode, setSelectionMode] = useState<"" | "FIFO" | "MANUAL">(
     ""
   );
+  const [batchFilter, setBatchFilter] = useState("");
 
   const selectPo = (nextPoId: string) => {
     setPoId(nextPoId);
@@ -181,13 +183,21 @@ export function DispatchClient({
     setShareTotalTrucks(data.transporterTotalTrucks);
   }
 
+  const batchNumbers = useMemo(
+    () => Array.from(new Set(available.map((bag) => bag.batchNo).filter(Boolean))).sort(),
+    [available]
+  );
+
   const eligibleForTruck = useMemo(() => {
     const allowed = new Set([size]);
     if (alternateBags > 0 && alternateSize) allowed.add(alternateSize);
     return available.filter(
-      (b) => b.quality === quality && allowed.has(b.size)
+      (b) =>
+        b.quality === quality &&
+        allowed.has(b.size) &&
+        (!batchFilter || b.batchNo === batchFilter)
     );
-  }, [available, size, quality, alternateBags, alternateSize]);
+  }, [available, size, quality, alternateBags, alternateSize, batchFilter]);
 
   function generateLoadingRows() {
     setError(null);
@@ -316,6 +326,14 @@ export function DispatchClient({
   const chosenBags = selectedBagIds
     .map((id) => available.find((b) => b.id === id))
     .filter((b): b is AvailableBag => Boolean(b));
+  const selectedBatch = batchFilter
+    ? available.filter((bag) => bag.batchNo === batchFilter)
+    : [];
+  const selectedBatchQty = chosenBags
+    .filter((bag) => bag.batchNo === batchFilter)
+    .reduce((sum, bag) => sum + bag.qty, 0);
+  const batchTotalQty = selectedBatch.reduce((sum, bag) => sum + bag.qty, 0);
+  const batchRemainingQty = Math.max(0, batchTotalQty - selectedBatchQty);
   const packedTotal = chosenBags.reduce((s, b) => s + b.qty, 0);
   const wb = Number(weighbridgeWeight || 0);
   const diff = wb - packedTotal;
@@ -921,6 +939,49 @@ export function DispatchClient({
                 {diff.toFixed(3)} MT
               </div>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
+            <label className={ui.label}>Batch Source</label>
+            <select
+              value={batchFilter}
+              onChange={(e) => {
+                setBatchFilter(e.target.value);
+                setSelectedBagIds([]);
+                setSelectionMode("");
+                setError(null);
+              }}
+              className={ui.select}
+            >
+              <option value="">All available batches</option>
+              {batchNumbers.map((batchNo) => (
+                <option key={batchNo} value={batchNo}>
+                  {batchNo}
+                </option>
+              ))}
+            </select>
+            {batchFilter && (
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-xl border border-zinc-200 bg-white p-2">
+                  <div className="text-zinc-500">Batch Total</div>
+                  <div className="font-mono font-bold text-zinc-950">
+                    {batchTotalQty.toFixed(3)} MT
+                  </div>
+                </div>
+                <div className="rounded-xl border border-zinc-200 bg-white p-2">
+                  <div className="text-zinc-500">Selected</div>
+                  <div className="font-mono font-bold text-teal-800">
+                    {selectedBatchQty.toFixed(3)} MT
+                  </div>
+                </div>
+                <div className="rounded-xl border border-zinc-200 bg-white p-2">
+                  <div className="text-zinc-500">Remaining</div>
+                  <div className="font-mono font-bold text-amber-800">
+                    {batchRemainingQty.toFixed(3)} MT
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
