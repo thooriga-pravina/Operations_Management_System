@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -23,7 +23,6 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
   Truck,
   X,
 } from "lucide-react";
@@ -42,31 +41,6 @@ interface AppShellProps {
     role: string;
   };
   children: React.ReactNode;
-}
-
-type UiMode = "simple" | "full";
-const UI_MODE_KEY = "limetrace_ui_mode";
-const UI_MODE_EVENT = "limetrace-ui-mode";
-
-function subscribeUiMode(cb: () => void) {
-  window.addEventListener("storage", cb);
-  window.addEventListener(UI_MODE_EVENT, cb);
-  return () => {
-    window.removeEventListener("storage", cb);
-    window.removeEventListener(UI_MODE_EVENT, cb);
-  };
-}
-
-function readUiModeSnapshot(): UiMode {
-  if (typeof window === "undefined") return "simple";
-  return window.localStorage.getItem(UI_MODE_KEY) === "full"
-    ? "full"
-    : "simple";
-}
-
-function setStoredUiMode(next: UiMode) {
-  window.localStorage.setItem(UI_MODE_KEY, next);
-  window.dispatchEvent(new Event(UI_MODE_EVENT));
 }
 
 type NavIcon = typeof LayoutDashboard;
@@ -260,13 +234,11 @@ const WORKFLOW_HUBS = [
 function SidebarContent({
   pathname,
   user,
-  uiMode,
   onNavigate,
   onLogout,
 }: {
   pathname: string;
   user: AppShellProps["user"];
-  uiMode: UiMode;
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
@@ -285,8 +257,8 @@ function SidebarContent({
   })).filter((group) => group.items.length > 0);
   const showSettingsNav = canAccessRoute(normalizedRole, "/settings");
   const showLogsNav = canAccessRoute(normalizedRole, "/logs");
-  const showModeSwitcher = normalizedRole === "admin";
-  const effectiveMode: UiMode = showModeSwitcher ? uiMode : "simple";
+  const isAdmin = normalizedRole === "admin";
+  const effectiveMode = isAdmin ? "full" : "simple";
   const homeHref = getRoleHomePath(normalizedRole);
   const roleBannerText =
     normalizedRole === "qc"
@@ -309,42 +281,11 @@ function SidebarContent({
         </Link>
       </div>
 
-      {/* Mode Switcher */}
-      {showModeSwitcher ? (
-        <div className="px-3 pt-3">
-          <div className="grid grid-cols-2 rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-[11px] font-semibold">
-            <button
-              type="button"
-              onClick={() => setStoredUiMode("simple")}
-              className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 transition ${
-                uiMode === "simple"
-                  ? "bg-white text-teal-800 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              <Sparkles className="h-3 w-3" />
-              Simple
-            </button>
-            <button
-              type="button"
-              onClick={() => setStoredUiMode("full")}
-              className={`rounded-lg py-1.5 transition ${
-                uiMode === "full"
-                  ? "bg-white text-zinc-950 shadow-2xs"
-                  : "text-zinc-500 hover:text-zinc-900"
-              }`}
-            >
-              Full ERP
-            </button>
-          </div>
+      <div className="px-3 pt-3">
+        <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
+          {isAdmin ? "Full ERP" : roleBannerText}
         </div>
-      ) : (
-        <div className="px-3 pt-3">
-          <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-[11px] font-semibold text-teal-800">
-            {roleBannerText}
-          </div>
-        </div>
-      )}
+      </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
         {effectiveMode === "simple" ? (
@@ -495,11 +436,6 @@ export function AppShell({ user, children }: AppShellProps) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickCode, setQuickCode] = useState("");
-  const uiMode = useSyncExternalStore<UiMode>(
-    subscribeUiMode,
-    readUiModeSnapshot,
-    () => "simple"
-  );
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -531,7 +467,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const normalizedRole = normalizeUserRole(user.role);
   const roleMeta = ROLE_META[normalizedRole];
   const canUseQrStudio = canAccessRoute(normalizedRole, "/barcodes");
-  const showModeSwitcher = normalizedRole === "admin";
+  const isAdmin = normalizedRole === "admin";
   const simpleNavItems = getSimpleNavForRole(normalizedRole);
   const mobileBarItems = simpleNavItems
     .filter((item) => item.href !== "/scanner")
@@ -549,8 +485,7 @@ export function AppShell({ user, children }: AppShellProps) {
     ? activeHub.tabs.filter(
         (t) =>
           canAccessRoute(normalizedRole, t.href) &&
-          (!showModeSwitcher ||
-            uiMode === "full" ||
+          (isAdmin ||
             t.simple ||
             pathname === t.href ||
             pathname.startsWith(`${t.href}/`))
@@ -564,7 +499,6 @@ export function AppShell({ user, children }: AppShellProps) {
           <SidebarContent
             pathname={pathname}
             user={user}
-            uiMode={uiMode}
             onLogout={() => void handleLogout()}
           />
         </div>
@@ -588,7 +522,6 @@ export function AppShell({ user, children }: AppShellProps) {
             <SidebarContent
               pathname={pathname}
               user={user}
-              uiMode={uiMode}
               onNavigate={() => setMobileOpen(false)}
               onLogout={() => void handleLogout()}
             />

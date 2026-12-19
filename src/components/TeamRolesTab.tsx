@@ -363,15 +363,15 @@ export function TeamRolesTab({
                 >
                   {role === "admin" ? (
                     <>
-                      <strong>Full ERP access</strong>
+                      <strong>ERP access only</strong>
                       <br />
-                      This account can switch between Simple Mode and Full ERP, and configure system settings.
+                      This account uses Full ERP and can configure system settings.
                     </>
                   ) : (
                     <>
-                      <strong>Simple Mode only</strong>
+                      <strong>Department access only</strong>
                       <br />
-                      Full ERP is unavailable. This account uses the assigned department stations only.
+                      This account uses the assigned department stations only.
                     </>
                   )}
                 </div>
