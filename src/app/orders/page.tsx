@@ -27,6 +27,7 @@ async function OrdersContent() {
         initialPOs={pos}
         today={today}
         readOnly={user.role === "management"}
+        userRole={user.role}
       />
     </AppShell>
   );

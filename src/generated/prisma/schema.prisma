@@ -247,6 +247,11 @@ model PoRevision {
   previousDue  String   @default("")
   newDue       String   @default("")
   reason       String
+  status       String   @default("Pending") // "Pending" | "Approved" | "Rejected"
+  requestedBy  String   @default("")
+  reviewedBy   String   @default("")
+  reviewedAt   String   @default("")
+  reviewReason String   @default("")
   createdAt    DateTime @default(now())
 
   po PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)

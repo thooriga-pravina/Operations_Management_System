@@ -28,7 +28,12 @@ export async function POST(request: NextRequest) {
   if ("response" in guard) return guard.response;
 
   const body = (await request.json()) as {
-    action?: "createCustomer" | "createPO" | "revisePO";
+    action?:
+      | "createCustomer"
+      | "createPO"
+      | "requestPOEdit"
+      | "approvePOEdit"
+      | "rejectPOEdit";
     code?: string;
     name?: string;
     destination?: string;
@@ -47,8 +52,10 @@ export async function POST(request: NextRequest) {
     marketing?: string;
     remarks?: string;
     poId?: string;
+    revisionId?: string;
     revDate?: string;
     reason?: string;
+    reviewReason?: string;
   };
 
   if (body.action === "createCustomer") {
@@ -151,7 +158,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ po }, { status: 201 });
   }
 
-  if (body.action === "revisePO") {
+  if (body.action === "requestPOEdit") {
     const poId = body.poId?.trim() ?? "";
     const newSize = body.size?.trim() ?? "";
     const newQty = Number(body.qty);
@@ -183,33 +190,95 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await prisma.$transaction([
-      prisma.poRevision.create({
+    await prisma.poRevision.create({
+      data: {
+        poId: target.id,
+        revisionNo: target.revCount + 1,
+        date: revDate,
+        previousSize: target.size,
+        newSize,
+        previousQty: target.qty,
+        newQty,
+        previousDue: target.dueDate,
+        newDue: newDue || target.dueDate,
+        reason,
+        status: "Pending",
+        requestedBy: guard.user.name,
+      },
+    });
+
+    return NextResponse.json({ ok: true, status: "Pending" });
+  }
+
+  if (body.action === "approvePOEdit" || body.action === "rejectPOEdit") {
+    if (guard.user.role !== "admin") {
+      return NextResponse.json(
+        { error: "Only Plant Admin can approve or reject PO edits." },
+        { status: 403 }
+      );
+    }
+
+    const revisionId = body.revisionId?.trim() ?? "";
+    const reviewReason = body.reviewReason?.trim() ?? "";
+    if (!revisionId) {
+      return NextResponse.json(
+        { error: "PO edit request id is required." },
+        { status: 400 }
+      );
+    }
+    if (body.action === "rejectPOEdit" && !reviewReason) {
+      return NextResponse.json(
+        { error: "Enter a rejection reason." },
+        { status: 400 }
+      );
+    }
+
+    const revision = await prisma.poRevision.findUnique({
+      where: { id: revisionId },
+      include: { po: true },
+    });
+    if (!revision || revision.status !== "Pending") {
+      return NextResponse.json(
+        { error: "Pending PO edit request not found." },
+        { status: 404 }
+      );
+    }
+
+    if (body.action === "rejectPOEdit") {
+      await prisma.poRevision.update({
+        where: { id: revision.id },
         data: {
-          poId: target.id,
-          revisionNo: target.revCount + 1,
-          date: revDate,
-          previousSize: target.size,
-          newSize,
-          previousQty: target.qty,
-          newQty,
-          previousDue: target.dueDate,
-          newDue: newDue || target.dueDate,
-          reason,
+          status: "Rejected",
+          reviewedBy: guard.user.name,
+          reviewedAt: new Date().toISOString().slice(0, 10),
+          reviewReason,
+        },
+      });
+      return NextResponse.json({ ok: true, status: "Rejected" });
+    }
+
+    await prisma.$transaction([
+      prisma.poRevision.update({
+        where: { id: revision.id },
+        data: {
+          status: "Approved",
+          reviewedBy: guard.user.name,
+          reviewedAt: new Date().toISOString().slice(0, 10),
+          reviewReason,
         },
       }),
       prisma.purchaseOrder.update({
-        where: { id: target.id },
+        where: { id: revision.poId },
         data: {
-          size: newSize,
-          qty: newQty,
-          dueDate: newDue || target.dueDate,
+          size: revision.newSize,
+          qty: revision.newQty,
+          dueDate: revision.newDue || revision.previousDue,
           status: "Open",
         },
       }),
     ]);
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, status: "Approved" });
   }
 
   return NextResponse.json({ error: "Invalid action." }, { status: 400 });

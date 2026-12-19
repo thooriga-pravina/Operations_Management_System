@@ -14800,6 +14800,11 @@ export namespace Prisma {
     previousDue: string | null
     newDue: string | null
     reason: string | null
+    status: string | null
+    requestedBy: string | null
+    reviewedBy: string | null
+    reviewedAt: string | null
+    reviewReason: string | null
     createdAt: Date | null
   }
 
@@ -14815,6 +14820,11 @@ export namespace Prisma {
     previousDue: string | null
     newDue: string | null
     reason: string | null
+    status: string | null
+    requestedBy: string | null
+    reviewedBy: string | null
+    reviewedAt: string | null
+    reviewReason: string | null
     createdAt: Date | null
   }
 
@@ -14830,6 +14840,11 @@ export namespace Prisma {
     previousDue: number
     newDue: number
     reason: number
+    status: number
+    requestedBy: number
+    reviewedBy: number
+    reviewedAt: number
+    reviewReason: number
     createdAt: number
     _all: number
   }
@@ -14859,6 +14874,11 @@ export namespace Prisma {
     previousDue?: true
     newDue?: true
     reason?: true
+    status?: true
+    requestedBy?: true
+    reviewedBy?: true
+    reviewedAt?: true
+    reviewReason?: true
     createdAt?: true
   }
 
@@ -14874,6 +14894,11 @@ export namespace Prisma {
     previousDue?: true
     newDue?: true
     reason?: true
+    status?: true
+    requestedBy?: true
+    reviewedBy?: true
+    reviewedAt?: true
+    reviewReason?: true
     createdAt?: true
   }
 
@@ -14889,6 +14914,11 @@ export namespace Prisma {
     previousDue?: true
     newDue?: true
     reason?: true
+    status?: true
+    requestedBy?: true
+    reviewedBy?: true
+    reviewedAt?: true
+    reviewReason?: true
     createdAt?: true
     _all?: true
   }
@@ -14991,6 +15021,11 @@ export namespace Prisma {
     previousDue: string
     newDue: string
     reason: string
+    status: string
+    requestedBy: string
+    reviewedBy: string
+    reviewedAt: string
+    reviewReason: string
     createdAt: Date
     _count: PoRevisionCountAggregateOutputType | null
     _avg: PoRevisionAvgAggregateOutputType | null
@@ -15025,6 +15060,11 @@ export namespace Prisma {
     previousDue?: boolean
     newDue?: boolean
     reason?: boolean
+    status?: boolean
+    requestedBy?: boolean
+    reviewedBy?: boolean
+    reviewedAt?: boolean
+    reviewReason?: boolean
     createdAt?: boolean
     po?: boolean | PurchaseOrderDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["poRevision"]>
@@ -15041,6 +15081,11 @@ export namespace Prisma {
     previousDue?: boolean
     newDue?: boolean
     reason?: boolean
+    status?: boolean
+    requestedBy?: boolean
+    reviewedBy?: boolean
+    reviewedAt?: boolean
+    reviewReason?: boolean
     createdAt?: boolean
     po?: boolean | PurchaseOrderDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["poRevision"]>
@@ -15057,6 +15102,11 @@ export namespace Prisma {
     previousDue?: boolean
     newDue?: boolean
     reason?: boolean
+    status?: boolean
+    requestedBy?: boolean
+    reviewedBy?: boolean
+    reviewedAt?: boolean
+    reviewReason?: boolean
     createdAt?: boolean
     po?: boolean | PurchaseOrderDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["poRevision"]>
@@ -15073,10 +15123,15 @@ export namespace Prisma {
     previousDue?: boolean
     newDue?: boolean
     reason?: boolean
+    status?: boolean
+    requestedBy?: boolean
+    reviewedBy?: boolean
+    reviewedAt?: boolean
+    reviewReason?: boolean
     createdAt?: boolean
   }
 
-  export type PoRevisionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "poId" | "revisionNo" | "date" | "previousSize" | "newSize" | "previousQty" | "newQty" | "previousDue" | "newDue" | "reason" | "createdAt", ExtArgs["result"]["poRevision"]>
+  export type PoRevisionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "poId" | "revisionNo" | "date" | "previousSize" | "newSize" | "previousQty" | "newQty" | "previousDue" | "newDue" | "reason" | "status" | "requestedBy" | "reviewedBy" | "reviewedAt" | "reviewReason" | "createdAt", ExtArgs["result"]["poRevision"]>
   export type PoRevisionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     po?: boolean | PurchaseOrderDefaultArgs<ExtArgs>
   }
@@ -15104,6 +15159,11 @@ export namespace Prisma {
       previousDue: string
       newDue: string
       reason: string
+      status: string
+      requestedBy: string
+      reviewedBy: string
+      reviewedAt: string
+      reviewReason: string
       createdAt: Date
     }, ExtArgs["result"]["poRevision"]>
     composites: {}
@@ -15540,6 +15600,11 @@ export namespace Prisma {
     readonly previousDue: FieldRef<"PoRevision", 'String'>
     readonly newDue: FieldRef<"PoRevision", 'String'>
     readonly reason: FieldRef<"PoRevision", 'String'>
+    readonly status: FieldRef<"PoRevision", 'String'>
+    readonly requestedBy: FieldRef<"PoRevision", 'String'>
+    readonly reviewedBy: FieldRef<"PoRevision", 'String'>
+    readonly reviewedAt: FieldRef<"PoRevision", 'String'>
+    readonly reviewReason: FieldRef<"PoRevision", 'String'>
     readonly createdAt: FieldRef<"PoRevision", 'DateTime'>
   }
     
@@ -24960,6 +25025,11 @@ export namespace Prisma {
     previousDue: 'previousDue',
     newDue: 'newDue',
     reason: 'reason',
+    status: 'status',
+    requestedBy: 'requestedBy',
+    reviewedBy: 'reviewedBy',
+    reviewedAt: 'reviewedAt',
+    reviewReason: 'reviewReason',
     createdAt: 'createdAt'
   };
 
@@ -26341,6 +26411,11 @@ export namespace Prisma {
     previousDue?: StringFilter<"PoRevision"> | string
     newDue?: StringFilter<"PoRevision"> | string
     reason?: StringFilter<"PoRevision"> | string
+    status?: StringFilter<"PoRevision"> | string
+    requestedBy?: StringFilter<"PoRevision"> | string
+    reviewedBy?: StringFilter<"PoRevision"> | string
+    reviewedAt?: StringFilter<"PoRevision"> | string
+    reviewReason?: StringFilter<"PoRevision"> | string
     createdAt?: DateTimeFilter<"PoRevision"> | Date | string
     po?: XOR<PurchaseOrderScalarRelationFilter, PurchaseOrderWhereInput>
   }
@@ -26357,6 +26432,11 @@ export namespace Prisma {
     previousDue?: SortOrder
     newDue?: SortOrder
     reason?: SortOrder
+    status?: SortOrder
+    requestedBy?: SortOrder
+    reviewedBy?: SortOrder
+    reviewedAt?: SortOrder
+    reviewReason?: SortOrder
     createdAt?: SortOrder
     po?: PurchaseOrderOrderByWithRelationInput
   }
@@ -26376,6 +26456,11 @@ export namespace Prisma {
     previousDue?: StringFilter<"PoRevision"> | string
     newDue?: StringFilter<"PoRevision"> | string
     reason?: StringFilter<"PoRevision"> | string
+    status?: StringFilter<"PoRevision"> | string
+    requestedBy?: StringFilter<"PoRevision"> | string
+    reviewedBy?: StringFilter<"PoRevision"> | string
+    reviewedAt?: StringFilter<"PoRevision"> | string
+    reviewReason?: StringFilter<"PoRevision"> | string
     createdAt?: DateTimeFilter<"PoRevision"> | Date | string
     po?: XOR<PurchaseOrderScalarRelationFilter, PurchaseOrderWhereInput>
   }, "id">
@@ -26392,6 +26477,11 @@ export namespace Prisma {
     previousDue?: SortOrder
     newDue?: SortOrder
     reason?: SortOrder
+    status?: SortOrder
+    requestedBy?: SortOrder
+    reviewedBy?: SortOrder
+    reviewedAt?: SortOrder
+    reviewReason?: SortOrder
     createdAt?: SortOrder
     _count?: PoRevisionCountOrderByAggregateInput
     _avg?: PoRevisionAvgOrderByAggregateInput
@@ -26415,6 +26505,11 @@ export namespace Prisma {
     previousDue?: StringWithAggregatesFilter<"PoRevision"> | string
     newDue?: StringWithAggregatesFilter<"PoRevision"> | string
     reason?: StringWithAggregatesFilter<"PoRevision"> | string
+    status?: StringWithAggregatesFilter<"PoRevision"> | string
+    requestedBy?: StringWithAggregatesFilter<"PoRevision"> | string
+    reviewedBy?: StringWithAggregatesFilter<"PoRevision"> | string
+    reviewedAt?: StringWithAggregatesFilter<"PoRevision"> | string
+    reviewReason?: StringWithAggregatesFilter<"PoRevision"> | string
     createdAt?: DateTimeWithAggregatesFilter<"PoRevision"> | Date | string
   }
 
@@ -28591,6 +28686,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
     po: PurchaseOrderCreateNestedOneWithoutRevisionsInput
   }
@@ -28607,6 +28707,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
   }
 
@@ -28621,6 +28726,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     po?: PurchaseOrderUpdateOneRequiredWithoutRevisionsNestedInput
   }
@@ -28637,6 +28747,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -28652,6 +28767,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
   }
 
@@ -28666,6 +28786,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -28681,6 +28806,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -30592,6 +30722,11 @@ export namespace Prisma {
     previousDue?: SortOrder
     newDue?: SortOrder
     reason?: SortOrder
+    status?: SortOrder
+    requestedBy?: SortOrder
+    reviewedBy?: SortOrder
+    reviewedAt?: SortOrder
+    reviewReason?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -30613,6 +30748,11 @@ export namespace Prisma {
     previousDue?: SortOrder
     newDue?: SortOrder
     reason?: SortOrder
+    status?: SortOrder
+    requestedBy?: SortOrder
+    reviewedBy?: SortOrder
+    reviewedAt?: SortOrder
+    reviewReason?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -30628,6 +30768,11 @@ export namespace Prisma {
     previousDue?: SortOrder
     newDue?: SortOrder
     reason?: SortOrder
+    status?: SortOrder
+    requestedBy?: SortOrder
+    reviewedBy?: SortOrder
+    reviewedAt?: SortOrder
+    reviewReason?: SortOrder
     createdAt?: SortOrder
   }
 
@@ -33053,6 +33198,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
   }
 
@@ -33067,6 +33217,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
   }
 
@@ -33186,6 +33341,11 @@ export namespace Prisma {
     previousDue?: StringFilter<"PoRevision"> | string
     newDue?: StringFilter<"PoRevision"> | string
     reason?: StringFilter<"PoRevision"> | string
+    status?: StringFilter<"PoRevision"> | string
+    requestedBy?: StringFilter<"PoRevision"> | string
+    reviewedBy?: StringFilter<"PoRevision"> | string
+    reviewedAt?: StringFilter<"PoRevision"> | string
+    reviewReason?: StringFilter<"PoRevision"> | string
     createdAt?: DateTimeFilter<"PoRevision"> | Date | string
   }
 
@@ -35754,6 +35914,11 @@ export namespace Prisma {
     previousDue?: string
     newDue?: string
     reason: string
+    status?: string
+    requestedBy?: string
+    reviewedBy?: string
+    reviewedAt?: string
+    reviewReason?: string
     createdAt?: Date | string
   }
 
@@ -35783,6 +35948,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35797,6 +35967,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
@@ -35811,6 +35986,11 @@ export namespace Prisma {
     previousDue?: StringFieldUpdateOperationsInput | string
     newDue?: StringFieldUpdateOperationsInput | string
     reason?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    requestedBy?: StringFieldUpdateOperationsInput | string
+    reviewedBy?: StringFieldUpdateOperationsInput | string
+    reviewedAt?: StringFieldUpdateOperationsInput | string
+    reviewReason?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 

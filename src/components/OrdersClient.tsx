@@ -58,6 +58,11 @@ interface PoRow {
     previousDue: string;
     newDue: string;
     reason: string;
+    status: string;
+    requestedBy: string;
+    reviewedBy: string;
+    reviewedAt: string;
+    reviewReason: string;
   }>;
 }
 
@@ -67,12 +72,14 @@ export function OrdersClient({
   initialPOs,
   today,
   readOnly = false,
+  userRole = "dispatch",
 }: {
   master: MasterSnapshot;
   initialCustomers: CustomerRow[];
   initialPOs: PoRow[];
   today: string;
   readOnly?: boolean;
+  userRole?: string;
 }) {
   const [customers, setCustomers] = useState<CustomerRow[]>(initialCustomers);
   const [pos, setPos] = useState<PoRow[]>(initialPOs);
@@ -106,7 +113,7 @@ export function OrdersClient({
   const [revPoId, setRevPoId] = useState("");
   const [revSize, setRevSize] = useState(master.sizes[0] ?? "");
   const [revQty, setRevQty] = useState("");
-  const [revDate, setRevDate] = useState(today);
+  const [revDate] = useState(today);
   const [revDue, setRevDue] = useState("");
   const [revReason, setRevReason] = useState("");
 
@@ -198,7 +205,7 @@ export function OrdersClient({
     e.preventDefault();
     const ok = await postOrderAction(
       {
-        action: "revisePO",
+        action: "requestPOEdit",
         poId: revPoId,
         size: revSize,
         qty: revQty,
@@ -206,11 +213,29 @@ export function OrdersClient({
         dueDate: revDue,
         reason: revReason,
       },
-      "PO revision applied."
+      "PO edit request submitted for Admin approval."
     );
     if (ok) {
       setRevReason("");
     }
+  }
+
+  async function reviewPOEdit(
+    revisionId: string,
+    action: "approvePOEdit" | "rejectPOEdit"
+  ) {
+    let reviewReason = "";
+    if (action === "rejectPOEdit") {
+      reviewReason = window.prompt("Enter rejection reason:")?.trim() ?? "";
+      if (!reviewReason) return;
+    }
+    const ok = await postOrderAction(
+      { action, revisionId, reviewReason },
+      action === "approvePOEdit"
+        ? "PO edit approved and applied."
+        : "PO edit rejected."
+    );
+    if (ok) await reload();
   }
 
   async function toggleCustomer(id: string) {
@@ -285,7 +310,7 @@ export function OrdersClient({
                 className={ui.btnSecondary}
               >
                 <GitBranch className="h-3.5 w-3.5" />
-                Revise PO
+                Edit PO
               </button>
               <button
                 type="button"
@@ -341,7 +366,7 @@ export function OrdersClient({
               [
                 ["pos", `Purchase Orders (${pos.length})`],
                 ["customers", `Customers (${customers.length})`],
-                ["revisions", `Revisions (${allRevisions.length})`],
+                ["revisions", `Edit Requests (${allRevisions.length})`],
               ] as const
             ).map(([k, lbl]) => (
               <button
@@ -553,40 +578,101 @@ export function OrdersClient({
             <table className="w-full text-left">
               <thead className={ui.thead}>
                 <tr>
-                  <th className={ui.th}>Customer</th>
-                  <th className={ui.th}>PO Number</th>
-                  <th className={ui.th}>Revision</th>
-                  <th className={ui.th}>Date</th>
-                  <th className={ui.th}>Size Update</th>
-                  <th className={ui.th}>Qty Update</th>
+                  <th className={ui.th}>Customer / PO</th>
+                  <th className={ui.th}>Requested Change</th>
                   <th className={ui.th}>Reason</th>
+                  <th className={ui.th}>Status</th>
+                  <th className={ui.th}>Review</th>
+                  <th className={ui.th}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {allRevisions.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-xs text-zinc-400">
-                      No PO revisions logged yet.
+                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-zinc-400">
+                      No PO edit requests yet.
                     </td>
                   </tr>
                 ) : (
                   allRevisions.map((r) => (
                     <tr key={r.id} className={ui.tr}>
-                      <td className={ui.td}>{r.customerName}</td>
-                      <td className={`${ui.td} font-mono font-semibold`}>
-                        {r.poNumber}
+                      <td className={ui.td}>
+                        <div className="font-semibold text-zinc-900">
+                          {r.customerName}
+                        </div>
+                        <div className="font-mono text-[11px] text-zinc-500">
+                          {r.poNumber} • Rev-{r.revisionNo}
+                        </div>
                       </td>
                       <td className={ui.td}>
-                        <StatusBadge tone="zinc">Rev-{r.revisionNo}</StatusBadge>
+                        <div className="text-[11px] text-zinc-600">
+                          {r.previousSize} → {r.newSize}
+                        </div>
+                        <div className="font-mono text-[11px] font-semibold text-zinc-900">
+                          {r.previousQty.toFixed(3)} → {r.newQty.toFixed(3)} MT
+                        </div>
+                        <div className="text-[10px] text-zinc-500">
+                          Due: {r.previousDue || "-"} → {r.newDue || "-"}
+                        </div>
                       </td>
-                      <td className={ui.td}>{fmtDateGB(r.date)}</td>
                       <td className={ui.td}>
-                        {r.previousSize} → {r.newSize}
+                        <div className="text-xs text-zinc-700">{r.reason}</div>
+                        {r.requestedBy && (
+                          <div className="mt-1 text-[10px] text-zinc-400">
+                            Requested by {r.requestedBy}
+                          </div>
+                        )}
                       </td>
-                      <td className={`${ui.td} font-mono`}>
-                        {r.previousQty.toFixed(3)} → {r.newQty.toFixed(3)} MT
+                      <td className={ui.td}>
+                        <StatusBadge
+                          tone={
+                            r.status === "Approved"
+                              ? "emerald"
+                              : r.status === "Rejected"
+                                ? "rose"
+                                : "amber"
+                          }
+                        >
+                          {r.status || "Pending"}
+                        </StatusBadge>
                       </td>
-                      <td className={ui.td}>{r.reason}</td>
+                      <td className={ui.td}>
+                        {r.status === "Approved" || r.status === "Rejected" ? (
+                          <div className="text-[11px] text-zinc-600">
+                            {r.reviewedBy || "Admin"}
+                            {r.reviewedAt ? ` • ${fmtDateGB(r.reviewedAt)}` : ""}
+                            {r.reviewReason && (
+                              <div className="mt-1 text-[10px] text-zinc-400">
+                                {r.reviewReason}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-zinc-400">Waiting for Admin</span>
+                        )}
+                      </td>
+                      <td className={ui.td}>
+                        {userRole === "admin" && r.status === "Pending" ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void reviewPOEdit(r.id, "approvePOEdit")}
+                              className={ui.btnTeal}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void reviewPOEdit(r.id, "rejectPOEdit")}
+                              className={ui.btnDanger}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-zinc-400">-</span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -808,17 +894,17 @@ export function OrdersClient({
         </form>
       </SlideDrawer>
 
-      {/* Revise PO Drawer */}
+      {/* Edit PO Drawer */}
       <SlideDrawer
         open={drawer === "revise"}
         onClose={() => setDrawer(null)}
-        title="Revise Existing Purchase Order"
+        title="Edit Existing Purchase Order"
       >
         <form onSubmit={handleRevisePO} className="space-y-4">
           <AlertBanner type="error" message={error} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className={ui.label}>Select PO to Revise</label>
+              <label className={ui.label}>Select PO to Edit</label>
               <select
                 value={revPoId}
                 onChange={(e) => {
@@ -841,16 +927,7 @@ export function OrdersClient({
               </select>
             </div>
             <div>
-              <label className={ui.label}>Revision Date</label>
-              <input
-                type="date"
-                value={revDate}
-                onChange={(e) => setRevDate(e.target.value)}
-                className={ui.input}
-              />
-            </div>
-            <div>
-              <label className={ui.label}>Revised Size</label>
+              <label className={ui.label}>New Size</label>
               <select
                 value={revSize}
                 onChange={(e) => setRevSize(e.target.value)}
@@ -862,7 +939,7 @@ export function OrdersClient({
               </select>
             </div>
             <div>
-              <label className={ui.label}>Revised Quantity (MT)</label>
+              <label className={ui.label}>New Quantity (MT)</label>
               <input
                 type="number"
                 step="0.001"
@@ -872,7 +949,7 @@ export function OrdersClient({
               />
             </div>
             <div>
-              <label className={ui.label}>Revised Due Date</label>
+              <label className={ui.label}>New Due Date</label>
               <input
                 type="date"
                 value={revDue}
@@ -881,7 +958,7 @@ export function OrdersClient({
               />
             </div>
             <div className="sm:col-span-2">
-              <label className={ui.label}>Revision Reason</label>
+              <label className={ui.label}>Reason for Edit *</label>
               <input
                 type="text"
                 value={revReason}
@@ -898,7 +975,7 @@ export function OrdersClient({
             </div>
           )}
           <button type="submit" className={ui.btnTeal}>
-            Save PO Revision
+            Submit Edit for Admin Approval
           </button>
         </form>
       </SlideDrawer>

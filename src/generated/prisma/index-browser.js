@@ -320,6 +320,11 @@ exports.Prisma.PoRevisionScalarFieldEnum = {
   previousDue: 'previousDue',
   newDue: 'newDue',
   reason: 'reason',
+  status: 'status',
+  requestedBy: 'requestedBy',
+  reviewedBy: 'reviewedBy',
+  reviewedAt: 'reviewedAt',
+  reviewReason: 'reviewReason',
   createdAt: 'createdAt'
 };
 

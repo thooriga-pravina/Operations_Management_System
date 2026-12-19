@@ -22,11 +22,12 @@ export async function GET(request: NextRequest) {
   const locationFilter =
     request.nextUrl.searchParams.get("location")?.trim() ?? "";
 
-  const [master, bags, { allocatedByBagId }] = await Promise.all([
-    getMasterSnapshot(),
-    prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
-    getBagAllocationMaps(),
-  ]);
+  const [master, bags, { allocatedByBagId, approvedByBagId }] =
+    await Promise.all([
+      getMasterSnapshot(),
+      prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
+      getBagAllocationMaps(),
+    ]);
 
   const today = new Date().toISOString().slice(0, 10);
   const rules = {
@@ -42,6 +43,42 @@ export async function GET(request: NextRequest) {
       ...b,
       shelf: shelfStatusAsOf(b.packedDate, today, rules, false, b.expiryDate),
     }));
+
+  const batchMap = new Map<string, typeof bags>();
+  for (const bag of bags) {
+    const batchNo = bag.batchNo || bag.packingLot || bag.lot;
+    if (!batchNo) continue;
+    const group = batchMap.get(batchNo) ?? [];
+    group.push(bag);
+    batchMap.set(batchNo, group);
+  }
+
+  const batchSummaries = Array.from(batchMap.entries()).map(
+    ([batchNo, batchBags]) => {
+      const first = batchBags[0];
+      const shelf = shelfStatusAsOf(
+        first.packedDate,
+        today,
+        rules,
+        false,
+        first.expiryDate
+      );
+      return {
+        batchNo,
+        packedDate: first.packedDate,
+        bagCount: batchBags.length,
+        totalQty: batchBags.reduce((sum, bag) => sum + bag.qty, 0),
+        locations: Array.from(new Set(batchBags.map((bag) => bag.location))),
+        approvedCount: batchBags.filter((bag) => bag.qualityApproved).length,
+        pendingCount: batchBags.filter((bag) => !bag.qualityApproved).length,
+        dispatchedCount: batchBags.filter((bag) => approvedByBagId.has(bag.id))
+          .length,
+        availableCount: batchBags.filter((bag) => !allocatedByBagId.has(bag.id))
+          .length,
+        shelf,
+      };
+    }
+  );
 
   const counts = {
     SAFE: available.filter((b) => b.shelf.text === "SAFE").length,
@@ -71,6 +108,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     bags: filtered,
+    batchSummaries,
     summary: {
       totalAvailable: available.length,
       totalQty: available.reduce((s, b) => s + b.qty, 0),

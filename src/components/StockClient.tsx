@@ -32,6 +32,7 @@ interface StockBag {
   barcodeNo: string;
   qrToken: string;
   stockSource: string;
+  batchNo: string;
   lot: string;
   packedDate: string;
   manufacturingDate: string;
@@ -43,6 +44,19 @@ interface StockBag {
   reQcRequired: boolean;
   qty: number;
   location: string;
+  shelf: ShelfInfo;
+}
+
+interface BatchSummary {
+  batchNo: string;
+  packedDate: string;
+  bagCount: number;
+  totalQty: number;
+  locations: string[];
+  approvedCount: number;
+  pendingCount: number;
+  dispatchedCount: number;
+  availableCount: number;
   shelf: ShelfInfo;
 }
 
@@ -71,6 +85,7 @@ function matchesShelfFilter(shelfText: string, filter: string): boolean {
 
 export function StockClient({
   bags: initialBags,
+  batchSummaries: initialBatchSummaries,
   summary: initialSummary,
   initialBucket = "",
   locations = [],
@@ -78,6 +93,7 @@ export function StockClient({
   canEditExpiry = true,
 }: {
   bags: StockBag[];
+  batchSummaries: BatchSummary[];
   summary: {
     totalAvailable: number;
     totalQty: number;
@@ -91,6 +107,9 @@ export function StockClient({
 }) {
   const router = useRouter();
   const [bags, setBags] = useState<StockBag[]>(initialBags);
+  const [batchSummaries, setBatchSummaries] = useState<BatchSummary[]>(
+    initialBatchSummaries
+  );
   const [summary, setSummary] = useState(initialSummary);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(() =>
@@ -114,7 +133,7 @@ export function StockClient({
       if (!matchesShelfFilter(b.shelf.text, statusFilter)) return false;
       if (
         q &&
-        ![b.barcodeNo, b.lot, b.size, b.location, b.quality]
+        ![b.barcodeNo, b.batchNo, b.lot, b.size, b.location, b.quality]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -125,6 +144,12 @@ export function StockClient({
     });
   }, [bags, search, statusFilter]);
 
+  const selectedBatchSummary = useMemo(() => {
+    const query = search.trim().toUpperCase();
+    if (!query.startsWith("PB-")) return null;
+    return batchSummaries.find((batch) => batch.batchNo.toUpperCase() === query) ?? null;
+  }, [batchSummaries, search]);
+
   const allFilteredChecked =
     filtered.length > 0 && filtered.every((b) => selectedIds.has(b.id));
 
@@ -133,9 +158,11 @@ export function StockClient({
     if (!res.ok) return;
     const data = (await res.json()) as {
       bags: StockBag[];
+      batchSummaries: BatchSummary[];
       summary: typeof initialSummary;
     };
     setBags(data.bags);
+    setBatchSummaries(data.batchSummaries);
     setSummary(data.summary);
   }
 
@@ -263,6 +290,64 @@ export function StockClient({
       <AlertBanner type="error" message={error} />
       <AlertBanner type="success" message={notice} />
 
+      {selectedBatchSummary && (
+        <SurfaceCard
+          title={`Batch Summary — ${selectedBatchSummary.batchNo}`}
+          subtitle="Customer-facing packing batch details"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Packed Date</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">{fmtDateGB(selectedBatchSummary.packedDate)}</div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Bags / Quantity</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.bagCount} bags • {selectedBatchSummary.totalQty.toFixed(3)} MT
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Warehouse</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.locations.join(", ")}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">QC / Dispatch</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.approvedCount} approved • {selectedBatchSummary.dispatchedCount} dispatched
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Available</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.availableCount} bags
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Pending QC</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.pendingCount} bags
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Shelf End</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.shelf.endDate ? fmtDateGB(selectedBatchSummary.shelf.endDate) : "-"}
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">Days Remaining</div>
+              <div className="mt-1 text-sm font-bold text-zinc-950">
+                {selectedBatchSummary.shelf.days != null
+                  ? `${selectedBatchSummary.shelf.days} days • ${selectedBatchSummary.shelf.text}`
+                  : selectedBatchSummary.shelf.text}
+              </div>
+            </div>
+          </div>
+        </SurfaceCard>
+      )}
+
       <SurfaceCard
         title="Bag Inventory Ledger"
         action={
@@ -281,7 +366,7 @@ export function StockClient({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter barcode, lot, size, location..."
+              placeholder="Filter barcode, batch, lot, size..."
               className="min-h-[40px] w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-base outline-none focus:border-teal-600 focus:bg-white sm:min-h-0 sm:w-64 sm:text-xs"
             />
           </div>

@@ -23,11 +23,12 @@ async function StockContent({
   const initialBucket = resolvedSearch.bucket?.trim() || "";
   const today = new Date().toISOString().slice(0, 10);
 
-  const [master, bags, { allocatedByBagId }] = await Promise.all([
-    getMasterSnapshot(),
-    prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
-    getBagAllocationMaps(),
-  ]);
+  const [master, bags, { allocatedByBagId, approvedByBagId }] =
+    await Promise.all([
+      getMasterSnapshot(),
+      prisma.bag.findMany({ orderBy: { packedDate: "asc" } }),
+      getBagAllocationMaps(),
+    ]);
 
   const rules = {
     shelfLife: master.shelfLife,
@@ -42,6 +43,41 @@ async function StockContent({
       ...b,
       shelf: shelfStatusAsOf(b.packedDate, today, rules, false, b.expiryDate),
     }));
+
+  const batchMap = new Map<string, typeof bags>();
+  for (const bag of bags) {
+    const batchNo = bag.batchNo || bag.packingLot || bag.lot;
+    if (!batchNo) continue;
+    const group = batchMap.get(batchNo) ?? [];
+    group.push(bag);
+    batchMap.set(batchNo, group);
+  }
+
+  const batchSummaries = Array.from(batchMap.entries()).map(
+    ([batchNo, batchBags]) => {
+      const first = batchBags[0];
+      return {
+        batchNo,
+        packedDate: first.packedDate,
+        bagCount: batchBags.length,
+        totalQty: batchBags.reduce((sum, bag) => sum + bag.qty, 0),
+        locations: Array.from(new Set(batchBags.map((bag) => bag.location))),
+        approvedCount: batchBags.filter((bag) => bag.qualityApproved).length,
+        pendingCount: batchBags.filter((bag) => !bag.qualityApproved).length,
+        dispatchedCount: batchBags.filter((bag) => approvedByBagId.has(bag.id))
+          .length,
+        availableCount: batchBags.filter((bag) => !allocatedByBagId.has(bag.id))
+          .length,
+        shelf: shelfStatusAsOf(
+          first.packedDate,
+          today,
+          rules,
+          false,
+          first.expiryDate
+        ),
+      };
+    }
+  );
 
   const counts = {
     SAFE: available.filter((b) => b.shelf.text === "SAFE").length,
@@ -60,6 +96,7 @@ async function StockContent({
         key={initialBucket || "ALL"}
         initialBucket={initialBucket}
         bags={available}
+        batchSummaries={batchSummaries}
         locations={master.locations}
         today={today}
         canEditExpiry={!ROLE_META[user.role].readOnly}
