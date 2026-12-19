@@ -441,6 +441,7 @@ export async function computeDashboardSnapshot(
   const returns = await prisma.customerReturn.findMany({
     where: { status: { in: ["DIVERTED", "UNLOADED"] } },
   });
+  const stockTransfers = await prisma.stockTransfer.findMany();
   const scanRoleCounts = await prisma.scanLog.groupBy({
     by: ["viewerRole"],
     _count: { _all: true },
@@ -516,6 +517,12 @@ export async function computeDashboardSnapshot(
       b.packedDate >= from &&
       b.packedDate <= to
   );
+  const periodOpeningMigrationBags = bags.filter(
+    (b) =>
+      b.stockSource === "OPENING_STOCK" &&
+      b.packedDate >= from &&
+      b.packedDate <= to
+  );
   const periodDispatches = dispatchItems.filter(
     (di) =>
       isApprovedQc(di.dispatchBatch.qcStatus) &&
@@ -528,32 +535,46 @@ export async function computeDashboardSnapshot(
 
   const customerSalesMap = new Map<string, {
     customerName: string;
-    qty: number;
+    grossQty: number;
+    returnQty: number;
     bags: number;
     poNumbers: Set<string>;
+    invoices: Set<string>;
   }>();
   for (const di of periodDispatches) {
     const batch = di.dispatchBatch;
     const customerName = batch.customer?.trim() || "Unknown Customer";
     const current = customerSalesMap.get(customerName) ?? {
       customerName,
-      qty: 0,
+      grossQty: 0,
+      returnQty: 0,
       bags: 0,
       poNumbers: new Set<string>(),
+      invoices: new Set<string>(),
     };
-    current.qty += di.qty;
+    current.grossQty += di.qty;
     current.bags += 1;
     if (batch.poNumber) current.poNumbers.add(batch.poNumber);
+    if (batch.invoice) current.invoices.add(batch.invoice);
     customerSalesMap.set(customerName, current);
+  }
+  for (const returned of returns) {
+    if (returned.returnDate < from || returned.returnDate > to) continue;
+    const customerName = returned.originalCustomer?.trim() || "Unknown Customer";
+    const current = customerSalesMap.get(customerName);
+    if (current) current.returnQty += returned.returnQty;
   }
   const customerSalesRows = Array.from(customerSalesMap.values())
     .map((row) => ({
       customerName: row.customerName,
-      qty: row.qty,
+      grossQty: row.grossQty,
+      returnQty: row.returnQty,
+      netQty: Math.max(0, row.grossQty - row.returnQty),
       bags: row.bags,
       poCount: row.poNumbers.size,
+      invoiceCount: row.invoices.size,
     }))
-    .sort((a, b) => b.qty - a.qty || a.customerName.localeCompare(b.customerName));
+    .sort((a, b) => b.netQty - a.netQty || a.customerName.localeCompare(b.customerName));
 
   const availableAsOfTo = bags.filter((b) => {
     if (b.packedDate > to) return false;
@@ -563,6 +584,40 @@ export async function computeDashboardSnapshot(
   });
 
   const availableQty = availableAsOfTo.reduce((s, b) => s + b.qty, 0);
+
+  const openingDate = new Date(`${from}T00:00:00.000Z`);
+  openingDate.setUTCDate(openingDate.getUTCDate() - 1);
+  const openingDateStr = openingDate.toISOString().slice(0, 10);
+  const openingAvailable = bags.filter((b) => {
+    if (b.packedDate > openingDateStr) return false;
+    const allocDate = activeDispatchDateByBag.get(b.id);
+    if (!allocDate) return true;
+    return allocDate > openingDateStr;
+  });
+  const periodReturns = returns.filter(
+    (returned) => returned.returnDate >= from && returned.returnDate <= to
+  );
+  const packingInwardQty = periodBags.reduce((sum, b) => sum + b.qty, 0);
+  const openingMigrationInwardQty = periodOpeningMigrationBags.reduce(
+    (sum, b) => sum + b.qty,
+    0
+  );
+  const returnInwardQty = periodReturns.reduce(
+    (sum, returned) => sum + returned.returnQty,
+    0
+  );
+  const periodStockTransfers = stockTransfers.filter(
+    (transfer) => transfer.date >= from && transfer.date <= to
+  );
+  const stockReport = {
+    openingQty: openingAvailable.reduce((sum, b) => sum + b.qty, 0),
+    packingInwardQty,
+    openingMigrationInwardQty,
+    returnInwardQty,
+    dispatchOutwardQty: dispatchedQty,
+    transferMovementCount: periodStockTransfers.length,
+    closingQty: availableQty,
+  };
 
   const counts = {
     safe: 0,
@@ -669,6 +724,7 @@ export async function computeDashboardSnapshot(
     expiredBags,
     poSupplyRows,
     customerSalesRows,
+    stockReport,
     puritySummary,
     storageSummary,
   };

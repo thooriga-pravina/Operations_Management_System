@@ -132,10 +132,22 @@ export interface DashboardSnapshot {
   }>;
   customerSalesRows?: Array<{
     customerName: string;
-    qty: number;
+    grossQty: number;
+    returnQty: number;
+    netQty: number;
     bags: number;
     poCount: number;
+    invoiceCount: number;
   }>;
+  stockReport?: {
+    openingQty: number;
+    packingInwardQty: number;
+    openingMigrationInwardQty: number;
+    returnInwardQty: number;
+    dispatchOutwardQty: number;
+    transferMovementCount: number;
+    closingQty: number;
+  };
   puritySummary: Array<{
     quality: string;
     rows: Array<{ size: string; bags: number; qty: number }>;
@@ -442,7 +454,7 @@ export function DashboardClient({
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [loading, setLoading] = useState(false);
-  const [dashboardTab, setDashboardTab] = useState<"overview" | "reports">("overview");
+  const [dashboardTab, setDashboardTab] = useState<"overview" | "customer-sales" | "stock-reports">("overview");
   const [poFilter, setPoFilter] = useState<"all" | "open" | "completed">("all");
   const [expiredModalOpen, setExpiredModalOpen] = useState(false);
   const [labelBag, setLabelBag] = useState<LabelBagInfo | null>(null);
@@ -469,11 +481,11 @@ export function DashboardClient({
   function exportCustomerSalesCsv() {
     const rows = data.customerSalesRows ?? [];
     if (!rows.length) return;
-    const headers = ["Customer", "Sales (MT)", "Bags", "PO Count"];
+    const headers = ["Customer", "Gross Sales (MT)", "Returned (MT)", "Net Sales (MT)", "Bags", "PO Count", "Invoice Count"];
     const lines = [
       headers.join(","),
       ...rows.map((row) =>
-        [row.customerName, row.qty.toFixed(3), row.bags, row.poCount]
+        [row.customerName, row.grossQty.toFixed(3), row.returnQty.toFixed(3), row.netQty.toFixed(3), row.bags, row.poCount, row.invoiceCount]
           .map((value) => `"${String(value).replace(/"/g, '""')}"`)
           .join(",")
       ),
@@ -483,6 +495,30 @@ export function DashboardClient({
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = `customer_sales_${data.to}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportStockReportCsv() {
+    const stock = data.stockReport;
+    if (!stock) return;
+    const rows = [
+      ["Opening Stock (MT)", stock.openingQty.toFixed(3)],
+      ["Production Packing Inward (MT)", stock.packingInwardQty.toFixed(3)],
+      ["Opening Migration Inward (MT)", stock.openingMigrationInwardQty.toFixed(3)],
+      ["Customer Returns Inward (MT)", stock.returnInwardQty.toFixed(3)],
+      ["Approved Dispatch Outward (MT)", stock.dispatchOutwardQty.toFixed(3)],
+      ["Stock Transfers", String(stock.transferMovementCount)],
+      ["Closing Stock (MT)", stock.closingQty.toFixed(3)],
+    ];
+    const lines = rows.map((row) =>
+      row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
+    );
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `stock_report_${data.to}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -649,7 +685,8 @@ export function DashboardClient({
           {(
             [
               ["overview", "Overview"],
-              ["reports", "Reports"],
+              ["customer-sales", "Customer Sales"],
+              ["stock-reports", "Stock Reports"],
             ] as const
           ).map(([tab, label]) => (
             <button
@@ -668,7 +705,7 @@ export function DashboardClient({
         </div>
       </div>
 
-      {dashboardTab === "reports" ? (
+      {dashboardTab === "customer-sales" ? (
         <div className="space-y-4">
           <SurfaceCard
             title="Customer Sales Report"
@@ -695,9 +732,11 @@ export function DashboardClient({
                   <thead className={ui.thead}>
                     <tr>
                       <th className={ui.th}>Customer</th>
-                      <th className={ui.th}>Sales Quantity</th>
+                      <th className={ui.th}>Gross Sales</th>
+                      <th className={ui.th}>Returns</th>
+                      <th className={ui.th}>Net Sales</th>
                       <th className={ui.th}>Bags Sold</th>
-                      <th className={ui.th}>PO Count</th>
+                      <th className={ui.th}>PO / Invoices</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -707,16 +746,96 @@ export function DashboardClient({
                           <div className="font-semibold text-zinc-950">{row.customerName}</div>
                         </td>
                         <td className={ui.td}>
-                          <span className="font-mono font-bold text-zinc-950">{row.qty.toFixed(3)} MT</span>
+                          <span className="font-mono font-bold text-zinc-950">{row.grossQty.toFixed(3)} MT</span>
+                        </td>
+                        <td className={ui.td}>{row.returnQty.toFixed(3)} MT</td>
+                        <td className={ui.td}>
+                          <span className="font-mono font-bold text-teal-800">{row.netQty.toFixed(3)} MT</span>
                         </td>
                         <td className={ui.td}>{row.bags}</td>
-                        <td className={ui.td}>{row.poCount}</td>
+                        <td className={ui.td}>{row.poCount} / {row.invoiceCount}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
+          </SurfaceCard>
+        </div>
+      ) : dashboardTab === "stock-reports" ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              ["Opening Stock", data.stockReport?.openingQty ?? 0, "zinc"],
+              ["Packing Inward", data.stockReport?.packingInwardQty ?? 0, "teal"],
+              ["Approved Dispatch Out", data.stockReport?.dispatchOutwardQty ?? 0, "emerald"],
+              ["Closing Stock", data.stockReport?.closingQty ?? 0, "amber"],
+            ].map(([label, value, tone]) => (
+              <div key={String(label)} className="rounded-2xl border border-zinc-200 bg-white p-4">
+                <div className="text-[11px] font-semibold text-zinc-500">{label}</div>
+                <div className="mt-1 font-mono text-xl font-bold text-zinc-950">{Number(value).toFixed(3)} MT</div>
+              </div>
+            ))}
+          </div>
+          <SurfaceCard
+            title="Stock Period Report"
+            subtitle={`Movement summary for ${mode === "date" ? fmtDateGB(data.to) : periodLabel.replace("Monthly Operations — ", "")}`}
+            action={
+              <button type="button" onClick={exportStockReportCsv} className={ui.btnSecondary}>
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+            }
+          >
+            <div className={`overflow-x-auto ${ui.tableWrap}`}>
+              <table className="w-full min-w-[620px] text-left">
+                <thead className={ui.thead}><tr><th className={ui.th}>Movement</th><th className={ui.th}>Quantity</th></tr></thead>
+                <tbody>
+                  {[
+                    ["Opening Stock", data.stockReport?.openingQty ?? 0],
+                    ["Production Packing Inward", data.stockReport?.packingInwardQty ?? 0],
+                    ["Opening Migration Inward", data.stockReport?.openingMigrationInwardQty ?? 0],
+                    ["Customer Returns Inward", data.stockReport?.returnInwardQty ?? 0],
+                    ["Approved Dispatch Outward", data.stockReport?.dispatchOutwardQty ?? 0],
+                    ["Stock Transfer Movements", data.stockReport?.transferMovementCount ?? 0],
+                    ["Closing Stock", data.stockReport?.closingQty ?? 0],
+                  ].map(([label, value]) => (
+                    <tr key={String(label)} className={ui.tr}>
+                      <td className={ui.td}><span className="font-semibold text-zinc-900">{label}</span></td>
+                      <td className={ui.td}>
+                        <span className="font-mono font-bold text-zinc-950">
+                          {String(label).includes("Transfer") ? `${value} movement(s)` : `${Number(value).toFixed(3)} MT`}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <div className="text-[11px] font-semibold text-zinc-500">Location-wise Closing Stock</div>
+                <div className="mt-2 space-y-2">
+                  {data.storageSummary.map((location) => (
+                    <div key={location.location} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-zinc-700">{location.location}</span>
+                      <span className="font-mono font-bold text-zinc-950">{location.totalQty.toFixed(3)} MT</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                <div className="text-[11px] font-semibold text-zinc-500">Quality-wise Closing Stock</div>
+                <div className="mt-2 space-y-2">
+                  {data.puritySummary.map((quality) => (
+                    <div key={quality.quality} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-zinc-700">{quality.quality}</span>
+                      <span className="font-mono font-bold text-zinc-950">{quality.totalQty.toFixed(3)} MT</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </SurfaceCard>
         </div>
       ) : (
