@@ -130,6 +130,12 @@ export interface DashboardSnapshot {
     dueDate: string;
     status: string;
   }>;
+  customerSalesRows?: Array<{
+    customerName: string;
+    qty: number;
+    bags: number;
+    poCount: number;
+  }>;
   puritySummary: Array<{
     quality: string;
     rows: Array<{ size: string; bags: number; qty: number }>;
@@ -436,6 +442,7 @@ export function DashboardClient({
   const [selectedDate, setSelectedDate] = useState(initialDate);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [loading, setLoading] = useState(false);
+  const [dashboardTab, setDashboardTab] = useState<"overview" | "reports">("overview");
   const [poFilter, setPoFilter] = useState<"all" | "open" | "completed">("all");
   const [expiredModalOpen, setExpiredModalOpen] = useState(false);
   const [labelBag, setLabelBag] = useState<LabelBagInfo | null>(null);
@@ -457,6 +464,27 @@ export function DashboardClient({
     } finally {
       setLoading(false);
     }
+  }
+
+  function exportCustomerSalesCsv() {
+    const rows = data.customerSalesRows ?? [];
+    if (!rows.length) return;
+    const headers = ["Customer", "Sales (MT)", "Bags", "PO Count"];
+    const lines = [
+      headers.join(","),
+      ...rows.map((row) =>
+        [row.customerName, row.qty.toFixed(3), row.bags, row.poCount]
+          .map((value) => `"${String(value).replace(/"/g, '""')}"`)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `customer_sales_${data.to}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 
   function exportExpiredCsv() {
@@ -616,6 +644,81 @@ export function DashboardClient({
         </div>
       )}
 
+      <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 print:hidden">
+        {(
+          [
+            ["overview", "Overview"],
+            ["reports", "Reports"],
+          ] as const
+        ).map(([tab, label]) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setDashboardTab(tab)}
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              dashboardTab === tab
+                ? "bg-zinc-900 text-white"
+                : "text-zinc-600 hover:text-zinc-950"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {dashboardTab === "reports" ? (
+        <div className="space-y-4">
+          <SurfaceCard
+            title="Customer Sales Report"
+            subtitle={`Approved sales for ${mode === "date" ? fmtDateGB(data.to) : periodLabel.replace("Monthly Operations — ", "")}`}
+            action={
+              <button
+                type="button"
+                onClick={exportCustomerSalesCsv}
+                disabled={!(data.customerSalesRows?.length)}
+                className={ui.btnSecondary}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </button>
+            }
+          >
+            {(data.customerSalesRows?.length ?? 0) === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 py-10 text-center text-xs text-zinc-500">
+                No approved customer sales in this period.
+              </div>
+            ) : (
+              <div className={`overflow-x-auto ${ui.tableWrap}`}>
+                <table className="w-full min-w-[620px] text-left">
+                  <thead className={ui.thead}>
+                    <tr>
+                      <th className={ui.th}>Customer</th>
+                      <th className={ui.th}>Sales Quantity</th>
+                      <th className={ui.th}>Bags Sold</th>
+                      <th className={ui.th}>PO Count</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.customerSalesRows ?? []).map((row) => (
+                      <tr key={row.customerName} className={ui.tr}>
+                        <td className={ui.td}>
+                          <div className="font-semibold text-zinc-950">{row.customerName}</div>
+                        </td>
+                        <td className={ui.td}>
+                          <span className="font-mono font-bold text-zinc-950">{row.qty.toFixed(3)} MT</span>
+                        </td>
+                        <td className={ui.td}>{row.bags}</td>
+                        <td className={ui.td}>{row.poCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </SurfaceCard>
+        </div>
+      ) : (
+        <> 
       {/* Guided 4-Step Quick Workflow Launchpad */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
@@ -1145,6 +1248,8 @@ export function DashboardClient({
           </>
         )}
       </SurfaceCard>
+        </>
+      )}
 
       {/* Expired Stock Modal */}
       {expiredModalOpen && (

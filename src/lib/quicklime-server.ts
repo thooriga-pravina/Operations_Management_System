@@ -526,6 +526,35 @@ export async function computeDashboardSnapshot(
   const packedQty = periodBags.reduce((s, b) => s + b.qty, 0);
   const dispatchedQty = periodDispatches.reduce((s, di) => s + di.qty, 0);
 
+  const customerSalesMap = new Map<string, {
+    customerName: string;
+    qty: number;
+    bags: number;
+    poNumbers: Set<string>;
+  }>();
+  for (const di of periodDispatches) {
+    const batch = di.dispatchBatch;
+    const customerName = batch.customer?.trim() || "Unknown Customer";
+    const current = customerSalesMap.get(customerName) ?? {
+      customerName,
+      qty: 0,
+      bags: 0,
+      poNumbers: new Set<string>(),
+    };
+    current.qty += di.qty;
+    current.bags += 1;
+    if (batch.poNumber) current.poNumbers.add(batch.poNumber);
+    customerSalesMap.set(customerName, current);
+  }
+  const customerSalesRows = Array.from(customerSalesMap.values())
+    .map((row) => ({
+      customerName: row.customerName,
+      qty: row.qty,
+      bags: row.bags,
+      poCount: row.poNumbers.size,
+    }))
+    .sort((a, b) => b.qty - a.qty || a.customerName.localeCompare(b.customerName));
+
   const availableAsOfTo = bags.filter((b) => {
     if (b.packedDate > to) return false;
     const allocDate = activeDispatchDateByBag.get(b.id);
@@ -639,6 +668,7 @@ export async function computeDashboardSnapshot(
     shelfCounts: counts,
     expiredBags,
     poSupplyRows,
+    customerSalesRows,
     puritySummary,
     storageSummary,
   };
