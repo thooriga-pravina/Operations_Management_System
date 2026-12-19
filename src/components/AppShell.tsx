@@ -475,17 +475,6 @@ export function AppShell({ user, children }: AppShellProps) {
   const mobileGridClass =
     mobileGridColsMap[Math.min(5, mobileBarItems.length + 1)] ?? "grid-cols-5";
 
-  const visibleHubTabs = activeHub
-    ? activeHub.tabs.filter(
-        (t) =>
-          canAccessRoute(normalizedRole, t.href) &&
-          (isAdmin ||
-            t.simple ||
-            pathname === t.href ||
-            pathname.startsWith(`${t.href}/`))
-      )
-    : [];
-
   return (
     <div className="flex min-h-screen bg-[#f7f8fa] text-zinc-900">
       <aside className="hidden w-64 shrink-0 lg:block print:hidden">
@@ -610,30 +599,6 @@ export function AppShell({ user, children }: AppShellProps) {
             </div>
           </div>
         </header>
-
-        {visibleHubTabs.length > 1 && (
-          <div className="border-b border-zinc-200/70 bg-white/75 px-3 py-2 sm:px-6 lg:px-8 print:hidden">
-            <div className="no-scrollbar mx-auto flex max-w-[1440px] flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap">
-              {visibleHubTabs.map((t) => {
-                const isActive =
-                  pathname === t.href || pathname.startsWith(`${t.href}/`);
-                return (
-                  <Link
-                    key={t.href}
-                    href={t.href}
-                    className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                      isActive
-                        ? "bg-zinc-900 text-white"
-                        : "bg-white text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
-                    }`}
-                  >
-                    {t.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
           {children}
